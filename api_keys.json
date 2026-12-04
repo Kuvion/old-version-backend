@@ -1,0 +1,47 @@
+{
+  "_readme": [
+    "Единственное место с ключами. Добавь 'api_keys.json' в .gitignore!",
+    "kinopoisk_unofficial: ключи с kinopoiskapiunofficial.tech, 500 запросов/сут на ключ.",
+    "  site_keys    — использует сайт. Берутся ПО ОЧЕРЕДИ: первый ключ, пока не исчерпает лимит, потом второй и т.д. Хочешь больше лимитов — регистрируй новый аккаунт и дописывай ключ сюда.",
+    "  builder_keys — ОТДЕЛЬНЫЕ ключи только для сборщика каталога (админка /admin), чтобы сборка не ела лимиты сайта.",
+    "poiskkino: токен из бота @poiskkinodev_bot, 200 запросов/сут. Так же site_keys / builder_keys.",
+    "admin.password — пароль входа в админку, admin.secret — любая длинная случайная строка."
+  ],
+  "admin": {
+    "password": "werder22848123",
+    "secret": "pomenyay-na-dlinnuyu-sluchaynuyu-stroku"
+  },
+  "kinopoisk_unofficial": {
+    "site_keys": [
+      "6e149-72314eaf652d",
+      "b8a8b6de--d064fcef8c68"
+    ],
+    "builder_keys": [
+      "43297675-da542c-25bbc11417b8",
+      "ef451a6495-383c938629e3",
+      "28caf569-456-01ef328aedf5",
+      "543a844a-e00e6752b82b3"
+    ]
+  },
+  "poiskkino": {
+    "site_keys": [
+      "RHHZK0X3T9VN-WDJXDTC"
+    ],
+    "builder_keys": [
+      "RHHZK0X-H-WDJXDTC"
+    ]
+  },
+  "tmdb": "34f167c9150e6eefa",
+  "limits": {
+    "api1_daily": 500,
+    "api2_daily": 200
+  },
+  "telegram": {
+    "bot_token": "881149QyuQUV1dHrsQVRlx6VZHGN5Xq8E",
+    "chat_id": "1092"
+  },
+  "google": {
+    "client_id": "7914697nn5qubf1aljm17p1.apps.googleusercontent.com",
+    "client_secret": "GOCSPX-zRZyUvt9kJX"
+  }
+}

@@ -1,0 +1,801 @@
+<!DOCTYPE html>
+<html lang="ru">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MediaServer TV</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        html,
+        body {
+            width: 100%;
+            height: 100%;
+            background: #0a0a0a;
+            color: #fff;
+            font-family: Arial, Helvetica, sans-serif;
+            font-size: 20px;
+            overflow-x: hidden;
+        }
+
+        /* ===== HEADER ===== */
+        .header {
+            background: #111;
+            padding: 15px 30px;
+            border-bottom: 3px solid #e50914;
+            overflow: hidden;
+        }
+
+        .header h1 {
+            font-size: 28px;
+            float: left;
+        }
+
+        .header .hint {
+            float: right;
+            font-size: 14px;
+            color: #888;
+            padding-top: 8px;
+        }
+
+        /* ===== SEARCH ===== */
+        .search-box {
+            padding: 20px 30px;
+            background: #0d0d0d;
+            overflow: hidden;
+        }
+
+        .search-input {
+            width: 70%;
+            padding: 15px 20px;
+            font-size: 22px;
+            background: #1a1a1a;
+            color: #fff;
+            border: 3px solid #333;
+            border-radius: 8px;
+            outline: none;
+            float: left;
+        }
+
+        .search-input:hover,
+        .search-input:focus {
+            border-color: #e50914;
+        }
+
+        .search-btn {
+            width: 25%;
+            padding: 15px 20px;
+            font-size: 22px;
+            background: #e50914;
+            color: #fff;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            float: right;
+            font-weight: bold;
+        }
+
+        .search-btn:hover {
+            background: #ff1a25;
+        }
+
+        .search-hint {
+            color: #666;
+            font-size: 14px;
+            margin-top: 8px;
+            clear: both;
+        }
+
+        /* ===== RESULTS ===== */
+        .results {
+            padding: 20px 30px;
+            min-height: 300px;
+        }
+
+        .status-msg {
+            text-align: center;
+            padding: 60px 20px;
+            color: #888;
+            font-size: 22px;
+        }
+
+        .grid {
+            overflow: hidden;
+        }
+
+        /* ===== CARD ===== */
+        .card {
+            float: left;
+            width: 180px;
+            margin: 0 15px 20px 0;
+            background: #1a1a1a;
+            border: 3px solid transparent;
+            border-radius: 8px;
+            padding: 8px;
+            cursor: pointer;
+        }
+
+        .card:hover {
+            border-color: #e50914;
+            box-shadow: 0 0 15px rgba(229, 9, 20, 0.7);
+            background: #2a1a1e;
+        }
+
+        .card img {
+            width: 100%;
+            height: 250px;
+            object-fit: cover;
+            border-radius: 4px;
+            display: block;
+            background: #222;
+        }
+
+        .card-title {
+            font-size: 14px;
+            font-weight: bold;
+            color: #fff;
+            margin-top: 6px;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .card-info {
+            font-size: 12px;
+            color: #aaa;
+            margin-top: 3px;
+        }
+
+        /* ===== TITLE PAGE ===== */
+        .title-page {
+            display: none;
+            padding: 20px 30px;
+        }
+
+        .title-page.active {
+            display: block;
+        }
+
+        .back-btn {
+            display: inline-block;
+            padding: 12px 25px;
+            background: #222;
+            color: #fff;
+            border: 3px solid #444;
+            border-radius: 8px;
+            font-size: 18px;
+            margin-bottom: 20px;
+            cursor: pointer;
+        }
+
+        .back-btn:hover {
+            border-color: #e50914;
+            background: #2a1a1e;
+        }
+
+        .title-header {
+            overflow: hidden;
+            margin-bottom: 20px;
+        }
+
+        .title-poster {
+            float: left;
+            width: 200px;
+            height: 300px;
+            object-fit: cover;
+            border-radius: 8px;
+            margin-right: 25px;
+            border: 2px solid #333;
+            background: #222;
+        }
+
+        .title-info {
+            overflow: hidden;
+        }
+
+        .title-info h2 {
+            font-size: 32px;
+            margin-bottom: 10px;
+        }
+
+        .title-meta {
+            font-size: 16px;
+            color: #ccc;
+            margin-bottom: 8px;
+        }
+
+        .title-desc {
+            font-size: 15px;
+            color: #bbb;
+            line-height: 1.4;
+            max-height: 120px;
+            overflow: hidden;
+        }
+
+        /* ===== PLAYER BUTTONS ===== */
+        .players-section {
+            margin-top: 20px;
+            padding-top: 15px;
+            border-top: 2px solid #333;
+        }
+
+        .players-title {
+            font-size: 20px;
+            margin-bottom: 12px;
+            font-weight: bold;
+        }
+
+        .player-btn {
+            display: inline-block;
+            padding: 12px 25px;
+            margin: 0 10px 10px 0;
+            background: #1a1a1a;
+            color: #fff;
+            border: 3px solid #333;
+            border-radius: 8px;
+            font-size: 18px;
+            cursor: pointer;
+        }
+
+        .player-btn:hover {
+            border-color: #e50914;
+            background: #2a1a1e;
+        }
+
+        .player-btn.active-player {
+            background: #e50914;
+            border-color: #e50914;
+        }
+
+        /* ===== PLAYER CONTAINER ===== */
+        .player-container {
+            margin-top: 15px;
+            width: 100%;
+            position: relative;
+            background: #000;
+            border: 2px solid #333;
+            border-radius: 8px;
+            overflow: hidden;
+            height: 0;
+            padding-top: 56.25%;
+            display: none;
+        }
+
+        .player-container iframe,
+        .player-container video,
+        .player-container .kinobox {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            border: 0;
+        }
+
+        /* ===== ANILIBRIA CONTROLS ===== */
+        .ani-controls {
+            display: none;
+            margin-top: 12px;
+            padding: 12px;
+            background: #1a1a1a;
+            border-radius: 8px;
+            border: 2px solid #333;
+        }
+
+        .ani-controls label {
+            font-size: 16px;
+            color: #ccc;
+            margin-right: 8px;
+        }
+
+        .ani-controls select {
+            padding: 8px 12px;
+            font-size: 16px;
+            background: #222;
+            color: #fff;
+            border: 2px solid #444;
+            border-radius: 6px;
+            margin-right: 20px;
+            outline: none;
+            cursor: pointer;
+        }
+
+        .ani-controls select:hover,
+        .ani-controls select:focus {
+            border-color: #e50914;
+        }
+
+        .ani-status {
+            margin-top: 8px;
+            font-size: 14px;
+            color: #888;
+        }
+
+        /* ===== FOOTER ===== */
+        .footer-hint {
+            position: fixed;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            background: #111;
+            padding: 10px 30px;
+            text-align: center;
+            color: #666;
+            font-size: 14px;
+            border-top: 1px solid #333;
+        }
+
+        .footer-hint b {
+            color: #e50914;
+        }
+    </style>
+</head>
+
+<body>
+
+    <!-- ===== ГЛАВНЫЙ ЭКРАН ===== -->
+    <div id="homeScreen">
+        <div class="header">
+            <h1>&#127916; MediaServer</h1>
+            <div class="hint">Стрелки — курсор &bull; OK — выбор &bull; Return — назад</div>
+        </div>
+
+        <div class="search-box">
+            <input type="text" id="searchInput" class="search-input" placeholder="Введите название...">
+            <button id="searchBtn" class="search-btn" onclick="doSearch()">&#128269; Найти</button>
+            <div class="search-hint">Введите название и нажмите OK на кнопке «Найти»</div>
+        </div>
+
+        <div class="results">
+            <div id="welcomeBlock" class="status-msg">&#127916; Начните вводить название для поиска</div>
+            <div id="loadingBlock" class="status-msg" style="display:none">&#9203; Ищем по всем базам...</div>
+            <div id="emptyBlock" class="status-msg" style="display:none">&#128532; Ничего не найдено</div>
+            <div id="resultsGrid" class="grid"></div>
+        </div>
+    </div>
+
+    <!-- ===== СТРАНИЦА ТАЙТЛА ===== -->
+    <div id="titleScreen" class="title-page">
+        <div class="header">
+            <h1>&#127916; MediaServer</h1>
+        </div>
+        <div style="padding:20px 0;">
+            <div class="back-btn" onclick="goBack()">&#8592; Назад к поиску</div>
+
+            <div class="title-header">
+                <img id="titlePoster" class="title-poster" src="" alt="">
+                <div class="title-info">
+                    <h2 id="titleName"></h2>
+                    <div class="title-meta" id="titleMeta"></div>
+                    <div class="title-desc" id="titleDesc"></div>
+                </div>
+            </div>
+
+            <div class="players-section">
+                <div class="players-title">&#9654; Выбрать плеер:</div>
+                <div id="playerButtons"></div>
+
+                <div id="aniControls" class="ani-controls">
+                    <label>Серия:</label>
+                    <select id="aniEpSelect" onchange="playAnilibriaEpisode()"></select>
+                    <label>Качество:</label>
+                    <select id="aniQuality" onchange="playAnilibriaEpisode()">
+                        <option value="hls_1080">1080p</option>
+                        <option value="hls_720" selected>720p</option>
+                        <option value="hls_480">480p</option>
+                    </select>
+                    <div class="ani-status" id="aniStatus">Выберите серию и нажмите Play</div>
+                </div>
+
+                <div id="playerContainer" class="player-container"></div>
+            </div>
+        </div>
+    </div>
+
+    <div class="footer-hint">
+        <b>Стрелки</b> — курсор &nbsp;&bull;&nbsp;
+        <b>OK</b> — выбор &nbsp;&bull;&nbsp;
+        <b>Return / Back</b> — назад
+    </div>
+
+    <script>
+        /* ============================================================
+           ПЕРЕМЕННЫЕ
+           ============================================================ */
+        var DATA = [];
+        var currentItem = null;
+        var hlsInstance = null;
+        var aniEpisodes = [];
+        var searchTimer = null;
+
+        /* ============================================================
+           HTTP REQUEST (XMLHttpRequest для старых TV)
+           ============================================================ */
+        function httpGet(url, callback) {
+            var xhr;
+            if (window.XMLHttpRequest) {
+                xhr = new XMLHttpRequest();
+            } else {
+                xhr = new ActiveXObject("Microsoft.XMLHTTP");
+            }
+            xhr.open('GET', url, true);
+            xhr.onreadystatechange = function () {
+                if (xhr.readyState === 4) {
+                    if (xhr.status === 200) {
+                        try {
+                            callback(null, JSON.parse(xhr.responseText));
+                        } catch (e) {
+                            callback(e, null);
+                        }
+                    } else {
+                        callback(new Error('HTTP ' + xhr.status), null);
+                    }
+                }
+            };
+            xhr.send();
+        }
+
+        /* ============================================================
+           ПОИСК
+           ============================================================ */
+        var searchInput = document.getElementById('searchInput');
+
+        /* Автопоиск с задержкой */
+        searchInput.onkeyup = function () {
+            clearTimeout(searchTimer);
+            var q = searchInput.value.replace(/^\s+|\s+$/g, '');
+            if (q.length < 2) return;
+            searchTimer = setTimeout(function () {
+                doSearch();
+            }, 1500);
+        };
+
+        function doSearch() {
+            var q = searchInput.value.replace(/^\s+|\s+$/g, '');
+            if (q.length < 2) return;
+
+            document.getElementById('welcomeBlock').style.display = 'none';
+            document.getElementById('emptyBlock').style.display = 'none';
+            document.getElementById('resultsGrid').innerHTML = '';
+            document.getElementById('loadingBlock').style.display = 'block';
+
+            httpGet('/api/search/global?q=' + encodeURIComponent(q), function (err, data) {
+                document.getElementById('loadingBlock').style.display = 'none';
+                if (err || !data || !data.length) {
+                    document.getElementById('emptyBlock').style.display = 'block';
+                    return;
+                }
+                DATA = data;
+                renderResults();
+            });
+        }
+
+        function renderResults() {
+            var grid = document.getElementById('resultsGrid');
+            var html = '';
+            for (var i = 0; i < DATA.length; i++) {
+                var item = DATA[i];
+                var poster = item.poster || '';
+                var imgSrc = poster || '';
+                html += '<div class="card" onclick="openTitle(' + i + ')">' +
+                    '<img src="' + imgSrc + '" alt="">' +
+                    '<div class="card-title">' + escapeHtml(item.title) + '</div>' +
+                    '<div class="card-info">' + (item.year || '') + ' &bull; ' + (item.type || '') + '</div>' +
+                    '</div>';
+            }
+            grid.innerHTML = html;
+        }
+
+        function escapeHtml(str) {
+            if (!str) return '';
+            return String(str)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;');
+        }
+
+        /* ============================================================
+           СТРАНИЦА ТАЙТЛА
+           ============================================================ */
+        function openTitle(idx) {
+            if (idx < 0 || idx >= DATA.length) return;
+            currentItem = DATA[idx];
+            if (!currentItem) return;
+
+            document.getElementById('homeScreen').style.display = 'none';
+            document.getElementById('titleScreen').className = 'title-page active';
+
+            var it = currentItem;
+            document.getElementById('titleName').textContent = it.title || '';
+            document.getElementById('titleMeta').textContent = (it.year || '') + ' \u2022 ' + (it.type || '');
+            document.getElementById('titleDesc').textContent = it.description || 'Описание отсутствует';
+
+            var posterImg = document.getElementById('titlePoster');
+            if (it.poster) {
+                posterImg.src = it.poster;
+                posterImg.style.display = 'block';
+            } else {
+                posterImg.style.display = 'none';
+            }
+
+            document.getElementById('playerContainer').style.display = 'none';
+            document.getElementById('playerContainer').innerHTML = '';
+            document.getElementById('aniControls').style.display = 'none';
+
+            renderPlayerButtons();
+            window.scrollTo(0, 0);
+        }
+
+        function goBack() {
+            document.getElementById('titleScreen').className = 'title-page';
+            document.getElementById('homeScreen').style.display = 'block';
+            document.getElementById('playerContainer').innerHTML = '';
+            document.getElementById('playerContainer').style.display = 'none';
+            document.getElementById('aniControls').style.display = 'none';
+            currentItem = null;
+            destroyPlayer();
+            window.scrollTo(0, 0);
+        }
+
+        /* ============================================================
+           КНОПКИ ПЛЕЕРОВ
+           ============================================================ */
+        function renderPlayerButtons() {
+            var srcs = currentItem.sources || {};
+            var buttons = [];
+            if (srcs.kinobox) buttons.push({ key: 'kinobox', label: '\uD83C\uDFAC Kinobox' });
+            if (srcs.kodik) buttons.push({ key: 'kodik', label: '\uD83D\uDCFA Kodik' });
+            if (srcs.anilibria) buttons.push({ key: 'anilibria', label: '\uD83C\uDFAD Anilibria' });
+
+            var container = document.getElementById('playerButtons');
+            if (!buttons.length) {
+                container.innerHTML = '<div style="color:#888;padding:10px;">Плееры для этого тайтла не найдены</div>';
+                return;
+            }
+
+            var html = '';
+            for (var i = 0; i < buttons.length; i++) {
+                html += '<div class="player-btn" data-player="' + buttons[i].key + '" onclick="loadPlayer(\'' + buttons[i].key + '\')">' +
+                    buttons[i].label + '</div>';
+            }
+            container.innerHTML = html;
+        }
+
+        /* ============================================================
+           ЗАГРУЗКА ПЛЕЕРОВ
+           ============================================================ */
+        function loadPlayer(key) {
+            var container = document.getElementById('playerContainer');
+            var aniControls = document.getElementById('aniControls');
+            var srcs = currentItem.sources || {};
+
+            destroyPlayer();
+            container.innerHTML = '';
+            container.style.display = 'block';
+            aniControls.style.display = 'none';
+
+            /* Подсветка активной кнопки */
+            var allBtns = document.getElementsByClassName('player-btn');
+            for (var i = 0; i < allBtns.length; i++) {
+                allBtns[i].className = allBtns[i].className.replace(' active-player', '');
+            }
+            var activeBtn = document.querySelector('[data-player="' + key + '"]');
+            if (activeBtn) activeBtn.className += ' active-player';
+
+            /* ---------- KINOBOX ---------- */
+            if (key === 'kinobox' && srcs.kinobox) {
+                var kpId = srcs.kinobox.kinopoiskId || '';
+                if (!kpId) {
+                    container.innerHTML = '<div style="position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);color:#888;">Нет Kinopoisk ID</div>';
+                    return;
+                }
+                container.innerHTML = '<div class="kinobox" id="kinobox-root" style="position:absolute;top:0;left:0;width:100%;height:100%;"></div>';
+                initKinobox(kpId);
+                return;
+            }
+
+            /* ---------- KODIK ---------- */
+            if (key === 'kodik' && srcs.kodik) {
+                var link = srcs.kodik.link || '';
+                if (!link) {
+                    container.innerHTML = '<div style="position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);color:#888;">Нет ссылки Kodik</div>';
+                    return;
+                }
+                container.innerHTML = '<iframe src="' + link + '" allowfullscreen allow="autoplay; encrypted-media; fullscreen" style="position:absolute;top:0;left:0;width:100%;height:100%;border:0"></iframe>';
+                return;
+            }
+
+            /* ---------- ANILIBRIA ---------- */
+            if (key === 'anilibria' && srcs.anilibria) {
+                var alias = srcs.anilibria.alias || srcs.anilibria.id || '';
+                if (!alias) {
+                    container.innerHTML = '<div style="position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);color:#888;">Нет данных Anilibria</div>';
+                    return;
+                }
+                container.innerHTML = '<video id="aniVideo" controls playsinline style="position:absolute;top:0;left:0;width:100%;height:100%;background:#000"></video>';
+                aniControls.style.display = 'block';
+                loadAnilibriaEpisodes(alias);
+                return;
+            }
+
+            container.innerHTML = '<div style="position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);color:#888;">Плеер недоступен</div>';
+        }
+
+        /* ============================================================
+           KINOBOX
+           ============================================================ */
+        var kinoboxScriptLoaded = false;
+
+        function initKinobox(kpId) {
+            var container = document.getElementById('playerContainer');
+
+            if (kinoboxScriptLoaded && window.kinobox) {
+                try {
+                    window.kinobox('#kinobox-root', {
+                        baseUrl: 'https://fbphdplay.top/',
+                        search: { kinopoisk: kpId }
+                    });
+                } catch (e) {
+                    container.innerHTML = '<div style="position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);color:#f88;">Ошибка Kinobox</div>';
+                }
+                return;
+            }
+
+            if (document.getElementById('kinobox-script-tv')) {
+                var checkInterval = setInterval(function () {
+                    if (window.kinobox) {
+                        clearInterval(checkInterval);
+                        kinoboxScriptLoaded = true;
+                        try {
+                            window.kinobox('#kinobox-root', {
+                                baseUrl: 'https://fbphdplay.top/',
+                                search: { kinopoisk: kpId }
+                            });
+                        } catch (e) { }
+                    }
+                }, 200);
+                setTimeout(function () { clearInterval(checkInterval); }, 10000);
+                return;
+            }
+
+            var script = document.createElement('script');
+            script.id = 'kinobox-script-tv';
+            script.src = 'https://fbphdplay.top/kinobox.js';
+            script.onload = function () {
+                kinoboxScriptLoaded = true;
+                try {
+                    window.kinobox('#kinobox-root', {
+                        baseUrl: 'https://fbphdplay.top/',
+                        search: { kinopoisk: kpId }
+                    });
+                } catch (e) {
+                    container.innerHTML = '<div style="position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);color:#f88;">Ошибка Kinobox</div>';
+                }
+            };
+            script.onerror = function () {
+                container.innerHTML = '<div style="position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);color:#f88;">Не удалось загрузить Kinobox</div>';
+            };
+            document.head.appendChild(script);
+
+            setTimeout(function () {
+                if (!kinoboxScriptLoaded) {
+                    container.innerHTML = '<div style="position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);color:#f88;">Таймаут загрузки Kinobox</div>';
+                }
+            }, 15000);
+        }
+
+        /* ============================================================
+           ANILIBRIA
+           ============================================================ */
+        function loadAnilibriaEpisodes(alias) {
+            var status = document.getElementById('aniStatus');
+            status.textContent = 'Загрузка серий...';
+
+            httpGet('/api/anilibria/release/' + alias, function (err, data) {
+                if (err || !data || !data.episodes || !data.episodes.length) {
+                    status.textContent = 'Ошибка загрузки серий';
+                    return;
+                }
+                aniEpisodes = data.episodes;
+                var epSelect = document.getElementById('aniEpSelect');
+                var html = '';
+                for (var i = 0; i < aniEpisodes.length; i++) {
+                    var ep = aniEpisodes[i];
+                    var epName = (ep.episode || (i + 1)) + ' \u2014 ' + (ep.name || 'Эпизод ' + (i + 1));
+                    html += '<option value="' + i + '">' + escapeHtml(epName) + '</option>';
+                }
+                epSelect.innerHTML = html;
+                status.textContent = 'Серий найдено: ' + aniEpisodes.length + '. Выберите серию.';
+
+                /* Автопереключение при окончании */
+                var video = document.getElementById('aniVideo');
+                if (video) {
+                    video.volume = 0.5;
+                    video.onended = function () {
+                        var currentIdx = parseInt(epSelect.value, 10);
+                        if (currentIdx < aniEpisodes.length - 1) {
+                            epSelect.value = String(currentIdx + 1);
+                            playAnilibriaEpisode();
+                            status.textContent = 'Автопереход к серии ' + (currentIdx + 2);
+                        } else {
+                            status.textContent = 'Все серии просмотрены!';
+                        }
+                    };
+                }
+            });
+        }
+
+        function playAnilibriaEpisode() {
+            var epSelect = document.getElementById('aniEpSelect');
+            var qSelect = document.getElementById('aniQuality');
+            var status = document.getElementById('aniStatus');
+            var video = document.getElementById('aniVideo');
+            if (!video || !aniEpisodes.length) return;
+
+            var idx = parseInt(epSelect.value, 10);
+            var quality = qSelect.value;
+            var ep = aniEpisodes[idx];
+            if (!ep) return;
+
+            var url = ep[quality] || ep.hls_720 || ep.hls_480 || '';
+            if (!url) { status.textContent = 'Поток не найден'; return; }
+
+            status.textContent = 'Загрузка: Серия ' + (ep.episode || (idx + 1)) + '...';
+
+            if (hlsInstance) { hlsInstance.destroy(); hlsInstance = null; }
+
+            if (window.Hls && window.Hls.isSupported()) {
+                hlsInstance = new window.Hls({ maxBufferLength: 30 });
+                hlsInstance.loadSource(url);
+                hlsInstance.attachMedia(video);
+                hlsInstance.on(window.Hls.Events.MANIFEST_PARSED, function () {
+                    status.textContent = '\u25B6 Серия ' + (ep.episode || (idx + 1)) + ' \u2022 ' + quality;
+                    video.play();
+                });
+                hlsInstance.on(window.Hls.Events.ERROR, function (event, data) {
+                    if (data.fatal) {
+                        status.textContent = 'Ошибка потока. Попробуйте другое качество.';
+                    }
+                });
+            } else if (video.canPlayType('application/vnd.apple.mpegurl')) {
+                video.src = url;
+                video.onloadedmetadata = function () {
+                    status.textContent = '\u25B6 Серия ' + (ep.episode || (idx + 1)) + ' \u2022 ' + quality;
+                };
+            } else {
+                status.textContent = 'Браузер не поддерживает HLS';
+            }
+        }
+
+        function destroyPlayer() {
+            if (hlsInstance) { hlsInstance.destroy(); hlsInstance = null; }
+        }
+
+        /* ============================================================
+           ОБРАБОТКА КЛАВИШИ BACK (только для возврата)
+           ============================================================ */
+        document.onkeydown = function (e) {
+            var key = e.keyCode || e.which;
+            /* LG Back = 461, Escape = 27, Backspace = 8 */
+            if (key === 461 || key === 27 || key === 10009) {
+                if (document.getElementById('titleScreen').className.indexOf('active') !== -1) {
+                    e.preventDefault();
+                    goBack();
+                    return false;
+                }
+            }
+            return true;
+        };
+    </script>
+
+    <!-- HLS.js для Anilibria -->
+    <script src="https://cdn.jsdelivr.net/npm/hls.js@latest"></script>
+</body>
+
+</html>

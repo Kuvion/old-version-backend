@@ -1,0 +1,3379 @@
+<!DOCTYPE html>
+<html lang="ru">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MediaServer — Админка</title>
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+    <link rel="apple-touch-icon" href="/favicon.svg">
+    <style>
+        :root {
+            color-scheme: dark
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0
+        }
+
+        body {
+            font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+            background: #050506;
+            color: #f4f4f6;
+            min-height: 100vh;
+            padding: 24px
+        }
+
+        .wrap {
+            max-width: 1400px;
+            margin: 0 auto
+        }
+
+        h1 {
+            font-size: 22px;
+            margin-bottom: 4px
+        }
+
+        .sub {
+            color: #9a9aa4;
+            font-size: 13px;
+            margin-bottom: 24px
+        }
+
+        .card {
+            background: #0c0c0e;
+            border: 1px solid rgba(255, 255, 255, .08);
+            border-radius: 14px;
+            padding: 18px;
+            margin-bottom: 16px
+        }
+
+        .card h2 {
+            font-size: 13px;
+            text-transform: uppercase;
+            letter-spacing: .08em;
+            color: #f7d070;
+            margin-bottom: 12px
+        }
+
+        input,
+        select,
+        textarea {
+            background: #141417;
+            border: 1px solid rgba(255, 255, 255, .1);
+            color: #f4f4f6;
+            border-radius: 10px;
+            padding: 10px 12px;
+            font-size: 14px;
+            width: 100%;
+            font-family: inherit
+        }
+
+        textarea {
+            resize: vertical;
+            line-height: 1.5
+        }
+
+        input:focus,
+        select:focus,
+        textarea:focus {
+            outline: none;
+            border-color: #f0b429
+        }
+
+        .row {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+            align-items: end
+        }
+
+        .row>div {
+            flex: 1;
+            min-width: 140px
+        }
+
+        .grid2 {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px
+        }
+
+        @media(max-width:700px) {
+            .grid2 {
+                grid-template-columns: 1fr
+            }
+        }
+
+        label {
+            display: block;
+            font-size: 11px;
+            color: #6a6a74;
+            margin-bottom: 5px
+        }
+
+        .hint {
+            font-size: 11px;
+            color: #6a6a74;
+            margin-top: 4px
+        }
+
+        button {
+            border: 0;
+            border-radius: 10px;
+            padding: 11px 18px;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            background: rgba(255, 255, 255, .06);
+            color: #eee;
+            border: 1px solid rgba(255, 255, 255, .1);
+            transition: .15s
+        }
+
+        button:hover {
+            background: rgba(255, 255, 255, .12)
+        }
+
+        button.primary {
+            background: #e11d48;
+            border-color: #e11d48;
+            color: #fff
+        }
+
+        button.primary:hover {
+            background: #f43f5e
+        }
+
+        button.warn {
+            border-color: rgba(234, 179, 8, .5);
+            color: #fde047
+        }
+
+        button:disabled {
+            opacity: .45;
+            cursor: not-allowed
+        }
+
+        .tiles {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+            gap: 10px
+        }
+
+        .tile {
+            background: #141417;
+            border: 1px solid rgba(255, 255, 255, .07);
+            border-radius: 12px;
+            padding: 12px
+        }
+
+        .tile .v {
+            font-size: 20px;
+            font-weight: 800;
+            color: #fff
+        }
+
+        .tile .k {
+            font-size: 11px;
+            color: #9a9aa4;
+            margin-top: 3px
+        }
+
+        .tile.click {
+            cursor: pointer;
+            border-color: rgba(247, 208, 112, .35)
+        }
+
+        .tile.click:hover {
+            border-color: rgba(247, 208, 112, .75)
+        }
+
+        .tile.click .k {
+            color: #f7d070
+        }
+
+        .badge {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            padding: 10px 14px;
+            border-radius: 12px;
+            font-size: 13px;
+            font-weight: 700;
+            line-height: 1.35;
+            align-self: stretch;
+            justify-self: stretch;
+            min-height: 46px
+        }
+
+        .b-idle {
+            background: rgba(148, 163, 184, .15);
+            color: #cbd5e1
+        }
+
+        .b-run {
+            background: rgba(34, 197, 94, .18);
+            color: #4ade80
+        }
+
+        .b-paused {
+            background: rgba(240, 180, 41, .18);
+            color: #fbbf24
+        }
+
+        .b-quota {
+            background: rgba(225, 29, 72, .18);
+            color: #fb7185
+        }
+
+        .b-error {
+            background: rgba(225, 29, 72, .28);
+            color: #fb7185
+        }
+
+        .hidden {
+            display: none !important
+        }
+
+        pre {
+            background: #08080a;
+            border: 1px solid rgba(255, 255, 255, .07);
+            border-radius: 12px;
+            padding: 14px;
+            font-size: 12px;
+            line-height: 1.55;
+            max-height: 320px;
+            overflow-y: auto;
+            color: #b6b6be;
+            white-space: pre-wrap;
+            word-break: break-word
+        }
+
+        .msg {
+            margin-top: 10px;
+            font-size: 13px;
+            color: #fb7185;
+            min-height: 18px
+        }
+
+        .okmsg {
+            color: #4ade80 !important
+        }
+
+        a {
+            color: #f7d070
+        }
+
+        /* Скроллбар — тот же стиль, что на сайте (index.html) */
+        ::-webkit-scrollbar {
+            width: 10px;
+            height: 10px
+        }
+
+        ::-webkit-scrollbar-track {
+            background: transparent
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background: #2a2a30;
+            border-radius: 8px;
+            border: 2px solid #050506
+        }
+
+        ::-webkit-scrollbar-thumb:hover {
+            background: #3a3a42
+        }
+
+        html {
+            scrollbar-color: #2a2a30 #050506;
+            scrollbar-width: thin
+        }
+
+        .hdr {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            gap: 12px;
+            flex-wrap: wrap
+        }
+
+        .hdr button {
+            padding: 8px 14px;
+            font-size: 13px
+        }
+
+        /* Tabs — SVG-иконки вместо эмодзи: одинаковый вид на всех системах */
+        .tabs {
+            display: flex;
+            gap: 4px;
+            margin-bottom: 20px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+            overflow-x: auto
+        }
+
+        .tab {
+            padding: 10px 14px;
+            cursor: pointer;
+            border-bottom: 2px solid transparent;
+            color: #9a9aa4;
+            font-weight: 600;
+            white-space: nowrap;
+            transition: 0.2s;
+            display: flex;
+            align-items: center;
+            gap: 7px
+        }
+
+        .tab svg {
+            flex: none;
+            opacity: .55;
+            transition: 0.2s
+        }
+
+        .tab:hover {
+            color: #cbd5e1
+        }
+
+        .tab.active {
+            color: #f7d070;
+            border-bottom-color: #f7d070
+        }
+
+        .tab.active svg {
+            opacity: 1
+        }
+
+        .tab .cnt {
+            display: none;
+            background: #e11d48;
+            color: #fff;
+            font-size: 10px;
+            font-weight: 700;
+            min-width: 17px;
+            height: 17px;
+            padding: 0 4px;
+            border-radius: 9px;
+            align-items: center;
+            justify-content: center;
+            line-height: 1
+        }
+
+        .tab .cnt.show {
+            display: inline-flex
+        }
+
+        .tab-content {
+            display: none
+        }
+
+        .tab-content.active {
+            display: block
+        }
+
+        /* Quotas */
+        .quota-bar {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            margin-bottom: 12px
+        }
+
+        .quota-label {
+            width: 140px;
+            font-size: 13px;
+            color: #cbd5e1;
+            font-weight: 500
+        }
+
+        .quota-track {
+            flex: 1;
+            height: 8px;
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 4px;
+            overflow: hidden
+        }
+
+        .quota-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #4ade80, #22c55e);
+            transition: width 0.5s;
+            border-radius: 4px
+        }
+
+        .quota-fill.warn {
+            background: linear-gradient(90deg, #fbbf24, #f59e0b)
+        }
+
+        .quota-fill.danger {
+            background: linear-gradient(90deg, #fb7185, #e11d48)
+        }
+
+        .quota-text {
+            width: 90px;
+            text-align: right;
+            font-size: 12px;
+            color: #9a9aa4;
+            font-family: monospace
+        }
+
+        /* Inspector */
+        .inspector-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+            gap: 16px;
+            margin-top: 16px
+        }
+
+        .inspector-card {
+            background: #141417;
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            border-radius: 12px;
+            padding: 12px;
+            display: flex;
+            gap: 12px;
+            transition: 0.2s
+        }
+
+        .inspector-card:hover {
+            border-color: rgba(255, 255, 255, 0.2)
+        }
+
+        .inspector-card img {
+            width: 60px;
+            height: 90px;
+            object-fit: cover;
+            border-radius: 6px;
+            background: #08080a;
+            flex-shrink: 0
+        }
+
+        .inspector-card .info {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+            min-width: 0
+        }
+
+        .inspector-card .title {
+            font-weight: 600;
+            font-size: 14px;
+            color: #fff;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis
+        }
+
+        .inspector-card .meta {
+            font-size: 11px;
+            color: #9a9aa4;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis
+        }
+
+        .inspector-card .ids {
+            font-size: 10px;
+            color: #6a6a74;
+            font-family: monospace;
+            word-break: break-all;
+            margin-top: 4px;
+            line-height: 1.4
+        }
+
+        .inspector-card .actions {
+            display: flex;
+            gap: 6px;
+            margin-top: 8px;
+            flex-wrap: wrap
+        }
+
+        .inspector-card button {
+            padding: 4px 8px;
+            font-size: 11px
+        }
+
+        .btn-link {
+            font-size: 11px;
+            color: #f7d070;
+            text-decoration: none;
+            padding: 4px 8px;
+            border: 1px solid rgba(247, 208, 112, 0.3);
+            border-radius: 6px
+        }
+
+        .btn-link:hover {
+            background: rgba(247, 208, 112, 0.1)
+        }
+
+        /* Таблицы */
+        .ctable {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 13px;
+            min-width: 720px
+        }
+
+        .ctable th {
+            text-align: left;
+            font-size: 11px;
+            color: #6a6a74;
+            text-transform: uppercase;
+            letter-spacing: .05em;
+            padding: 6px 8px;
+            border-bottom: 1px solid rgba(255, 255, 255, .1);
+            white-space: nowrap
+        }
+
+        .ctable td {
+            padding: 6px 8px;
+            border-bottom: 1px solid rgba(255, 255, 255, .05);
+            vertical-align: middle
+        }
+
+        .ctable tr:hover td {
+            background: rgba(255, 255, 255, .02)
+        }
+
+        .t-poster {
+            width: 36px;
+            height: 54px;
+            object-fit: cover;
+            border-radius: 4px;
+            background: #08080a;
+            display: block
+        }
+
+        .t-title {
+            font-weight: 600;
+            color: #fff;
+            max-width: 320px;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap
+        }
+
+        .t-sub {
+            font-size: 11px;
+            color: #6a6a74;
+            max-width: 320px;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap
+        }
+
+        .idtag {
+            display: inline-block;
+            background: #141417;
+            border: 1px solid rgba(255, 255, 255, .08);
+            border-radius: 6px;
+            padding: 1px 6px;
+            font-family: monospace;
+            font-size: 10px;
+            color: #9a9aa4;
+            margin: 1px 2px 1px 0;
+            white-space: nowrap
+        }
+
+        .t-actions {
+            white-space: nowrap
+        }
+
+        .t-actions button,
+        .t-actions .btn-link {
+            padding: 3px 7px;
+            font-size: 11px
+        }
+
+        .del-prev-item {
+            font-size: 12px;
+            color: #cbd5e1;
+            padding: 2px 0
+        }
+
+        .mono {
+            font-family: monospace;
+            font-size: 10px;
+            color: #6a6a74
+        }
+
+        .group-h {
+            font-size: 12px;
+            font-weight: 700;
+            color: #f7d070;
+            margin: 16px 0 8px
+        }
+
+        /* Тосты */
+        #toasts {
+            position: fixed;
+            right: 16px;
+            bottom: 16px;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            z-index: 200
+        }
+
+        .toast {
+            background: #0c0c0e;
+            border: 1px solid rgba(255, 255, 255, .12);
+            border-left: 3px solid #4ade80;
+            padding: 10px 14px;
+            border-radius: 10px;
+            font-size: 13px;
+            max-width: 380px;
+            box-shadow: 0 8px 24px rgba(0, 0, 0, .4)
+        }
+
+        .toast.err {
+            border-left-color: #fb7185
+        }
+
+        /* ===== Вкладки-сайдбар слева (вертикально, всегда на виду) ===== */
+        #dash {
+            display: flex;
+            gap: 20px;
+            align-items: flex-start;
+        }
+
+        #dash > .tabs {
+            flex: 0 0 220px;
+            position: sticky;
+            top: 24px;
+            max-height: calc(100vh - 48px);
+            overflow-y: auto;
+            flex-direction: column;
+            gap: 2px;
+            margin-bottom: 0;
+            border-bottom: none;
+            padding-right: 2px;
+        }
+
+        #dash > .tabs .tab {
+            border-bottom: none;
+            border-left: 2px solid transparent;
+            border-radius: 8px;
+            padding: 10px 12px;
+        }
+
+        #dash > .tabs .tab:hover {
+            background: rgba(255, 255, 255, .04);
+        }
+
+        #dash > .tabs .tab.active {
+            border-bottom-color: transparent;
+            border-left-color: #f7d070;
+            background: rgba(247, 208, 112, .08);
+        }
+
+        #dash > .tab-content {
+            flex: 1 1 auto;
+            min-width: 0;
+        }
+
+        /* Узкий экран/телефон: вкладки возвращаются наверх горизонтально */
+        @media (max-width: 900px) {
+            #dash { flex-direction: column; }
+            #dash > .tabs {
+                position: static;
+                flex: 0 0 auto;
+                width: 100%;
+                max-height: none;
+                overflow-y: visible;
+                overflow-x: auto;
+                flex-direction: row;
+                gap: 4px;
+                margin-bottom: 20px;
+                border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+            }
+            #dash > .tabs .tab {
+                border-left: none;
+                border-bottom: 2px solid transparent;
+                border-radius: 0;
+            }
+            #dash > .tabs .tab.active {
+                border-left-color: transparent;
+                border-bottom-color: #f7d070;
+                background: none;
+            }
+        }
+
+    </style>
+</head>
+
+<body>
+    <div class="wrap">
+        <div class="hdr">
+            <div>
+                <h1>MediaServer · Админка</h1>
+                <p class="sub">Управление сборщиком каталога, API и доступами · <a href="/">← на сайт</a></p>
+            </div>
+            <button id="bldrState" class="hidden" onclick="activateTab('dashboard')"
+                style="padding:6px 12px;font-size:12px;font-weight:700"></button>
+            <button id="hdrLogout" class="hidden" onclick="doLogout()">Выйти</button>
+        </div>
+
+        <div id="loginBox" class="card" style="max-width:360px;margin:48px auto 0">
+            <h2>Вход администратора</h2>
+            <form onsubmit="doLogin(event)">
+                <label>Пароль (admin.password из api_keys.json)</label>
+                <input type="password" id="pw" autofocus>
+                <div style="margin-top:12px"><button class="primary" type="submit" style="width:100%">Войти</button>
+                </div>
+                <p class="msg" id="loginMsg"></p>
+            </form>
+        </div>
+
+        <div id="dash" class="hidden">
+            <div class="tabs">
+                <div class="tab active" data-tab="dashboard">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                        stroke-linecap="round" stroke-linejoin="round">
+                        <rect x="3" y="3" width="7" height="7" rx="1.5" />
+                        <rect x="14" y="3" width="7" height="7" rx="1.5" />
+                        <rect x="3" y="14" width="7" height="7" rx="1.5" />
+                        <rect x="14" y="14" width="7" height="7" rx="1.5" />
+                    </svg>
+                    <span>Обзор</span>
+                </div>
+                <div class="tab" data-tab="catalog">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                        stroke-linecap="round" stroke-linejoin="round">
+                        <rect x="2" y="3" width="20" height="18" rx="2" />
+                        <path d="M7 3v18M17 3v18M2 8h5M2 16h5M17 8h5M17 16h5" />
+                    </svg>
+                    <span>Каталог</span>
+                </div>
+                <div class="tab" data-tab="cache">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                        stroke-linecap="round" stroke-linejoin="round">
+                        <ellipse cx="12" cy="5" rx="9" ry="3" />
+                        <path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3" />
+                        <path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5" />
+                    </svg>
+                    <span>Кэш</span>
+                </div>
+                <div class="tab" data-tab="api">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                        stroke-linecap="round" stroke-linejoin="round">
+                        <polyline points="16 18 22 12 16 6" />
+                        <polyline points="8 6 2 12 8 18" />
+                    </svg>
+                    <span>API Тестер</span>
+                </div>
+                <div class="tab" data-tab="keys">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                        stroke-linecap="round" stroke-linejoin="round">
+                        <path
+                            d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4" />
+                    </svg>
+                    <span>Ключи</span>
+                </div>
+                <div class="tab" data-tab="users">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                        stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
+                        <circle cx="9" cy="7" r="4" />
+                        <path d="M23 21v-2a4 4 0 0 0-3-3.87" />
+                        <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+                    </svg>
+                    <span>Пользователи</span>
+                </div>
+                <div class="tab" data-tab="people">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                        stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
+                        <circle cx="12" cy="7" r="4" />
+                    </svg>
+                    <span>Люди</span>
+                </div>
+                <div class="tab" data-tab="sessions">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                        stroke-linecap="round" stroke-linejoin="round">
+                        <rect x="3" y="11" width="18" height="11" rx="2" />
+                        <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+                    </svg>
+                    <span>Сессии</span>
+                </div>
+                <div class="tab" data-tab="reports">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                        stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z" />
+                        <line x1="4" y1="22" x2="4" y2="15" />
+                    </svg>
+                    <span>Жалобы</span>
+                    <span class="cnt" id="repTabCnt"></span>
+                </div>
+                <div class="tab" data-tab="access">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                        stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+                    </svg>
+                    <span>Доступ</span>
+                </div>
+                <div class="tab" data-tab="audit">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                        stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+                        <polyline points="14 2 14 8 20 8" />
+                        <line x1="16" y1="13" x2="8" y2="13" />
+                        <line x1="16" y1="17" x2="8" y2="17" />
+                    </svg>
+                    <span>Журнал</span>
+                </div>
+                <div class="tab" data-tab="settings">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                        stroke-linecap="round" stroke-linejoin="round">
+                        <line x1="4" y1="21" x2="4" y2="14" />
+                        <line x1="4" y1="10" x2="4" y2="3" />
+                        <line x1="12" y1="21" x2="12" y2="12" />
+                        <line x1="12" y1="8" x2="12" y2="3" />
+                        <line x1="20" y1="21" x2="20" y2="16" />
+                        <line x1="20" y1="12" x2="20" y2="3" />
+                        <line x1="1" y1="14" x2="7" y2="14" />
+                        <line x1="9" y1="8" x2="15" y2="8" />
+                        <line x1="17" y1="16" x2="23" y2="16" />
+                    </svg>
+                    <span>Настройки</span>
+                </div>
+                <div class="tab" data-tab="backups">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                        stroke-linecap="round" stroke-linejoin="round">
+                        <polyline points="21 8 21 21 3 21 3 8" />
+                        <rect x="1" y="3" width="22" height="5" rx="1" />
+                        <line x1="10" y1="12" x2="14" y2="12" />
+                    </svg>
+                    <span>Бэкапы</span>
+                </div>
+            </div>
+
+            <!-- ==================== TAB: DASHBOARD ==================== -->
+            <div id="tab-dashboard" class="tab-content active">
+                <div class="card">
+                    <h2>Состояние системы</h2>
+                    <div class="tiles" id="tiles"></div>
+                </div>
+
+                <div class="card">
+                    <h2>Каталог</h2>
+                    <div class="tiles" id="catalogTiles">—</div>
+                </div>
+
+                <div class="card">
+                    <h2>Рост каталога</h2>
+                    <div id="growthChart">—</div>
+                    <p class="hint">Один замер в день — при первом открытии «Обзора» за день. Зелёная точка — сейчас.</p>
+                </div>
+
+                <div class="card">
+                    <h2>Пользователи и система</h2>
+                    <div class="tiles" id="siteTiles">—</div>
+                    <div class="row" style="margin-top:14px;align-items:center">
+                        <div style="flex:0 0 auto"><button onclick="loadDashboard(true)" id="btnDashRefresh">↻ Обновить
+                                статистику</button></div>
+                        <span id="dashNote" style="font-size:11px;color:#6a6a74"></span>
+                    </div>
+                    <p class="hint">Статистика каталога считается сканом всей БД — пересчитывается не чаще раза в минуту
+                        или по кнопке «Обновить». Плитки «Без kinopoisk_id» и «Открытых жалоб» кликабельны.</p>
+                </div>
+
+                <div class="card">
+                    <h2>Квоты API (Остаток)</h2>
+                    <div id="quotas"></div>
+                </div>
+
+                <div class="card">
+                    <h2>Поиск с опечатками (Триграммы)</h2>
+                    <div class="tiles" id="trigramTiles"></div>
+                    <div class="row" style="margin-top:14px">
+                        <button onclick="rebuildTrigrams()" id="btnRebuildTrigrams">Построить/обновить индекс</button>
+                    </div>
+                    <p class="msg" id="trigramMsg"></p>
+                    <p class="hint">Нужно запустить один раз после обновления кода на уже существующей БД. Работает в
+                        фоне, не блокирует сайт.</p>
+                </div>
+
+                <div class="card">
+                    <h2>Сборщик каталога</h2>
+                    <div class="row">
+                        <div>
+                            <label>Источник</label>
+                            <select id="src" onchange="srcChanged()">
+                                <option value="top250_films">Топ-250 лучших фильмов (API1)</option>
+                                <option value="top100_popular">Топ-100 популярных фильмов (API1)</option>
+                                <option value="top250_series">Топ-250 сериалов (API1)</option>
+                                <option value="years">По годам, по популярности (API1)</option>
+                                <option value="premieres">Кинопремьеры по месяцам (API1)</option>
+                                <option value="releases">Цифровые релизы по месяцам (API1)</option>
+                                <option value="filter_v15">Фильтр poiskkino: тип + годы (API2)</option>
+                                <option value="collection">Коллекция poiskkino по slug (API2)</option>
+                                <option value="urls">Ссылки / ID Кинопоиска (API1)</option>
+                                <option value="fix_missing_ids">Дозаполнение id для заглушек (API1)</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div id="fYears" class="hidden" style="display:flex;gap:10px; margin-top:10px">
+                        <div style="flex:1"><label>От года</label><input type="number" id="fy" value="2020"></div>
+                        <div style="flex:1"><label>До года</label><input type="number" id="ty"></div>
+                    </div>
+                    <div id="fType" class="hidden" style="margin-top:10px">
+                        <label>Тип</label>
+                        <select id="ftype">
+                            <option value="movie">Фильмы</option>
+                            <option value="tv-series">Сериалы</option>
+                            <option value="anime">Аниме</option>
+                            <option value="cartoon">Мультфильмы</option>
+                            <option value="animated-series">Мультсериалы</option>
+                        </select>
+                    </div>
+                    <div id="fSlug" class="hidden" style="margin-top:10px">
+                        <label>Slug коллекции (например top250)</label>
+                        <input type="text" id="slug" placeholder="top250">
+                    </div>
+                    <div id="fUrls" class="hidden" style="margin-top:10px">
+                        <label>Ссылки или ID — каждый с новой строки (пусто = продолжить сохранённую очередь)</label>
+                        <textarea id="urls" rows="4" placeholder="https://www.kinopoisk.ru/film/263682/"></textarea>
+                        <label style="display:flex;gap:8px;align-items:center;margin-top:8px;font-size:12px;color:#cbd5e1">
+                            <input type="checkbox" id="urlsReset" style="width:auto">
+                            начать с нуля (сбросить сохранённый прогресс очереди)
+                        </label>
+                    </div>
+                    <div class="row" style="margin-top:14px">
+                        <button class="primary" onclick="act('start')">▶ Запустить</button>
+                        <button onclick="act('pause')">⏸ Пауза</button>
+                        <button onclick="act('resume')">⏵ Продолжить</button>
+                        <button onclick="cleanup()">Чистка склеек</button>
+                        <button class="warn" onclick="act('stop')">⏹ Стоп</button>
+                    </div>
+                    <p class="msg" id="actMsg"></p>
+                    <div style="display:flex;gap:10px;align-items:center;margin-top:10px;flex-wrap:wrap">
+                        <label style="display:flex;gap:8px;align-items:center;margin:0;font-size:13px;color:#eee">
+                            <input type="checkbox" id="autoResume" style="width:auto" onchange="setAutoResume(this.checked)">
+                            Автопродолжение при сбросе лимита
+                        </label>
+                    </div>
+                    <p class="hint" id="bldPhase" style="min-height:16px"></p>
+                    <div style="margin-top:14px">
+                        <label>Журнал сборщика</label>
+                        <pre id="log" style="max-height:200px">—</pre>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ==================== TAB: CATALOG ==================== -->
+            <div id="tab-catalog" class="tab-content">
+                <div class="card">
+                    <h2>Менеджер каталога</h2>
+                    <div class="row">
+                        <div style="flex:3"><label>Поиск (часть названия)</label><input id="catQ"
+                                placeholder="название или его часть..."></div>
+                        <div><label>Категория</label>
+                            <select id="catType">
+                                <option value="">все</option>
+                                <option value="movie">фильмы</option>
+                                <option value="series">сериалы</option>
+                                <option value="anime">аниме</option>
+                                <option value="cartoon">мультфильмы</option>
+                            </select>
+                        </div>
+                        <div><label>Год от</label><input type="number" id="catY1" placeholder="1990"></div>
+                        <div><label>Год до</label><input type="number" id="catY2" placeholder="2025"></div>
+                    </div>
+                    <div class="row" style="margin-top:10px;align-items:center">
+                        <label style="display:flex;gap:8px;align-items:center;margin:0;font-size:13px;color:#eee">
+                            <input type="checkbox" id="catNoKp" style="width:auto"> без KP ID
+                        </label>
+                        <label style="display:flex;gap:8px;align-items:center;margin:0;font-size:13px;color:#eee">
+                            <input type="checkbox" id="catNoPoster" style="width:auto"> без постера
+                        </label>
+                        <label style="display:flex;gap:8px;align-items:center;margin:0;font-size:13px;color:#eee">
+                            <input type="checkbox" id="catNoDesc" style="width:auto"> без описания
+                        </label>
+                        <div style="flex:0 0 130px"><label>на странице</label>
+                            <select id="catPageSize" onchange="loadCatalogList(1)">
+                                <option value="25">25</option>
+                                <option value="50" selected>50</option>
+                                <option value="100">100</option>
+                            </select>
+                        </div>
+                        <div style="flex:0 0 auto"><button class="primary"
+                                onclick="loadCatalogList(1)">Показать</button></div>
+                                <div style="flex:0 0 auto"><button onclick="openCreate()">＋ Создать тайтл</button></div>
+                                <div style="flex:0 0 auto"><button class="warn" onclick="deleteFiltered()">🗑 Удалить найденное</button></div>
+                    </div>
+                    <p class="hint">Фильтры без текста поиска сканируют всю БД — на миллионных каталогах ответ может
+                        занять несколько секунд. Счётчик и глубина листания ограничены 10000 записями — для большего
+                        уточняй поиск. «⟳» — пересканировать источники тайтла.</p>
+                    <div id="catTableWrap" style="overflow-x:auto;margin-top:10px">—</div>
+                    <div style="display:flex;gap:10px;align-items:center;margin-top:10px;flex-wrap:wrap">
+                        <button id="catPrev" onclick="catGo(-1)">‹ Назад</button>
+                        <span id="catPageInfo" style="font-size:12px;color:#9a9aa4">—</span>
+                        <button id="catNext" onclick="catGo(1)">Вперёд ›</button>
+                    </div>
+                </div>
+
+                <div class="card">
+                    <h2>Инспектор каталога (нечёткий поиск)</h2>
+                    <div class="row">
+                        <div style="flex:3"><input id="inspectorQ" placeholder="Поиск по названию (как на сайте)...">
+                        </div>
+                        <div style="flex:1"><button class="primary" onclick="searchCatalog()">Найти</button></div>
+                    </div>
+                    <div id="inspectorResults"></div>
+                </div>
+
+                <div class="card">
+                    <h2>Удаление по запросу (с превью)</h2>
+                    <div class="row">
+                        <div style="flex:3"><input id="delQ" placeholder="Удалить записи по названию..."></div>
+                        <div style="flex:1"><button class="warn" onclick="delPreview()">👁 Показать что
+                                удалится</button></div>
+                    </div>
+                    <p class="msg" id="delMsg"></p>
+                    <div id="delPreviewBox" class="hidden"></div>
+                    <p class="hint">Сначала покажется список найденного, удаление — только после подтверждения. После
+                        удаления найди тайтл на сайте заново, чтобы он пересоздался.</p>
+                </div>
+            </div>
+
+            <!-- ==================== TAB: CACHE ==================== -->
+            <div id="tab-cache" class="tab-content">
+                <div class="card">
+                    <h2>Кэш запросов (cache.db)</h2>
+                    <div class="tiles" id="cacheTiles">—</div>
+                    <div class="row" style="margin-top:14px;align-items:center">
+                        <div style="flex:0 0 auto"><button onclick="loadCache()">Обновить</button></div>
+                        <div style="flex:0 0 140px"><label>Старше, дней</label><input type="number" id="cacheDays"
+                                value="30" min="1"></div>
+                        <div style="flex:0 0 auto"><button class="warn" onclick="clearCacheOld()">🧹 Удалить
+                                старые</button></div>
+                        <div style="flex:0 0 auto"><button class="warn" onclick="clearCacheAll()">🗑 Очистить
+                                весь</button></div>
+                    </div>
+                    <p class="msg" id="cacheMsg"></p>
+                    <p class="hint">Кэш — только ответы внешних API (не каталог и не данные пользователей): он экономит
+                        квоты Кинопоиска и ускоряет сайт. «Старше 30 дней» — без потерь (максимум TTL любой записи 7
+                        дней, это чистка мусора). «Очистить весь» — безопасно, но восстановление потратит квоты API.
+                        Группа <b>kp</b> — самая ценная, чисти только при подозрении на битые данные.</p>
+                </div>
+                <div class="card">
+                    <h2>Группы ключей</h2>
+                    <div id="cacheGroups" style="max-height:420px;overflow-y:auto">—</div>
+                    <div class="row" style="margin-top:12px">
+                        <div style="flex:3"><input id="cachePrefix"
+                                placeholder="Удалить ключи, содержащие подстроку..."></div>
+                        <div style="flex:1"><button class="warn" onclick="clearCachePrefix()">🗑 Удалить по
+                                подстроке</button></div>
+                    </div>
+                    <p class="hint">Группа = часть ключа до «:» или «_» (home_v3 → home; kp_details_123 → kp;
+                        playable_sources_v4_… → playable).</p>
+                </div>
+            </div>
+
+            <!-- ==================== TAB: API PLAYGROUND ==================== -->
+            <div id="tab-api" class="tab-content">
+                <div class="card">
+                    <h2>Универсальный поиск по источникам</h2>
+                    <div class="row">
+                        <div style="flex:3"><label>Запрос (название тайтла)</label><input id="uniQ"
+                                placeholder="Например: Интерстеллар"></div>
+                        <div style="flex:0 0 220px"><label>Источник</label>
+                            <select id="uniSrc">
+                                <option value="kodik">Kodik · поиск</option>
+                                <option value="anilibria">Aniliberty · поиск</option>
+                                <option value="tmdb">TMDB · multi-search</option>
+                                <option value="tmdb_id">TMDB · по ID (детали)</option>
+                                <option value="kp">Кинопоиск · тайтлы</option>
+                                <option value="persons">Кинопоиск · люди</option>
+                            </select>
+                        </div>
+                        <div style="flex:0 0 auto"><button class="primary" onclick="uniSearch()">🔍 Искать</button>
+                        </div>
+                    </div>
+                    <p class="hint">«→ В каталог» — заполнить форму создания тайтла данными карточки (останется проверить и
+                        сохранить). «▶ Embed» — ссылка плеера Kodik, сразу копируется в буфер. «↗ Открыть» — страница плеера.
+                        Плашки с id копируются одним кликом. TMDB по ID показывает external_ids — там бывает готовый
+                        kinopoisk_id. Кинопоиск тратит квоту ключей, повтор — из кэша. В каталог ничегоне записывается.</p>
+                    <div id="uniOut"></div>
+                </div>
+                <div class="card">
+                    <h2>Проверка источников</h2>
+                    <p class="hint">Квоты Кинопоиска не тратятся: проверяются доступность хостов и ключ TMDB. Kodik
+                        проверяется реальным поисковым запросом.</p>
+                    <div class="row" style="margin-top:8px">
+                        <div style="flex:0 0 auto"><button class="primary" onclick="checkSources()">📡 Проверить все
+                                источники</button></div>
+                    </div>
+                    <div id="srcOut" style="margin-top:10px">—</div>
+                </div>
+
+                <div class="card">
+                    <h2>Диагностика поиска</h2>
+                    <div class="row">
+                        <div style="flex:3"><label>Запрос (можно с опечаткой)</label><input id="dbgQ"
+                                placeholder="гари поттер"></div>
+                        <div style="flex:1"><button class="primary" onclick="searchDebug()">🔍 Проверить</button></div>
+                    </div>
+                    <p class="hint">Выполняет РЕАЛЬНЫЙ поиск, как пользовательский: найденное сохраняется в каталог.
+                        Кинопоиск берётся из кэша, если этот запрос уже спрашивали (повторный тест бесплатен);
+                        Kodik/Anilibria/TMDB запрашиваются всегда.</p>
+                    <div id="dbgOut" style="margin-top:10px">—</div>
+                </div>
+
+                <div class="card">
+                    <h2>Kinopoisk Resolve &amp; Details</h2>
+                    <div class="row">
+                        <div><label>Название</label><input id="kpTitle" placeholder="Интерстеллар"></div>
+                        <div><label>Год</label><input id="kpYear" placeholder="2014"></div>
+                        <div><button onclick="kpResolve()">Найти KP ID</button></div>
+                    </div>
+                    <div class="row" style="margin-top:10px">
+                        <div><label>KP ID</label><input id="kpId" placeholder="251733"></div>
+                        <div><button onclick="kpDetails()">Получить детали</button></div>
+                    </div>
+                    <pre id="kpOut" style="margin-top:10px">—</pre>
+                </div>
+
+                <div class="grid2">
+                    <div class="card">
+                        <h2>Anilibria Release</h2>
+                        <div class="row">
+                            <div><label>ID или Alias</label><input id="aniId" placeholder="attack-on-titan"></div>
+                            <div><button onclick="aniFetch()">Получить</button></div>
+                        </div>
+                        <pre id="aniOut" style="margin-top:10px; max-height:200px">—</pre>
+                    </div>
+                    <div class="card">
+                        <h2>Kodik Embed</h2>
+                        <div class="row">
+                            <div><label>ID</label><input id="kodId" placeholder="12345"></div>
+                            <div><label>Type</label>
+                                <select id="kodType">
+                                    <option value="kodik">kodik</option>
+                                    <option value="kinopoisk">kinopoisk</option>
+                                    <option value="imdb">imdb</option>
+                                </select>
+                            </div>
+                            <div><button onclick="kodEmbed()">Получить</button></div>
+                        </div>
+                        <pre id="kodOut" style="margin-top:10px; max-height:200px">—</pre>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ==================== TAB: KEYS ==================== -->
+            <div id="tab-keys" class="tab-content">
+                <div class="card">
+                    <h2>Ключи и статус</h2>
+                    <p class="hint" style="margin-bottom:6px">Счётчик расхода — локальный, общий для всех пулов с этим
+                        же ключом. «Тест» делает один реальный запрос выбранным ключом (учитывается в счётчике). ✕ —
+                        удалить ключ.</p>
+                    <div id="keysTables" style="overflow-x:auto">—</div>
+                    <div class="row" style="margin-top:10px;align-items:center">
+                        <div style="flex:0 0 auto"><button onclick="loadKeysStatus()">Обновить</button></div>
+                        <div style="flex:0 0 auto"><button onclick="testAllKeys()">🧪 Протестировать все</button></div>
+                        <div style="flex:0 0 auto"><button class="warn" onclick="resetAllKeysDays()">↺ Сбросить день всем</button></div>
+                    </div>
+                </div>
+
+                <div class="card">
+                    <h2>Добавить ключи</h2>
+                    <p class="hint" style="margin-bottom:10px">
+                        Лимиты: API1 — 500/сут на ключ, API2 — 200/сут. Вставленные ключи <b>дописываются</b> к
+                        существующим, дубликаты по значению игнорируются. Пустое поле = без изменений. Удаление —
+                        крестиком в таблице выше.
+                    </p>
+                    <div class="grid2">
+                        <div><label>Kinopoisk Unofficial · сайт</label><textarea id="kSite" rows="3"
+                                placeholder="по одному ключу на строку"></textarea></div>
+                        <div><label>Kinopoisk Unofficial · сборщик</label><textarea id="kBld" rows="3"
+                                placeholder="по одному ключу на строку"></textarea></div>
+                        <div><label>PoiskKino · сайт</label><textarea id="pSite" rows="2"
+                                placeholder="по одному ключу на строку"></textarea></div>
+                        <div><label>PoiskKino · сборщик</label><textarea id="pBld" rows="2"
+                                placeholder="по одному ключу на строку"></textarea></div>
+                    </div>
+                    <div style="margin-top:10px;max-width:420px">
+                        <label>TMDB api_key (заменяет текущий, пусто = без изменений)</label>
+                        <input id="tmdbIn">
+                    </div>
+                    <button class="primary" style="margin-top:14px" onclick="saveKeys()">💾 Добавить ключи</button>
+                    <span id="keysMsg" class="msg" style="display:inline-block;margin-left:12px"></span>
+                </div>
+
+                <div class="card">
+                    <h2>Расход по дням</h2>
+                    <p class="hint">Архив заполняется со дня обновления: вчерашние цифры переносятся в историю при
+                        первом обращении к ключу на следующий день. Сегодняшний расход — в таблице выше.</p>
+                    <div id="keysChart" style="margin-top:8px"></div>
+                    <div id="keysHistory" style="overflow-x:auto;margin-top:12px">—</div>
+                </div>
+            </div>
+
+            <!-- ==================== TAB: USERS ==================== -->
+            <div id="tab-users" class="tab-content">
+                <div class="card">
+                    <h2>Пользователи</h2>
+                    <div class="row" style="margin-bottom:10px;align-items:center">
+                        <div style="flex:0 0 auto"><button onclick="loadUsers()">Обновить</button></div>
+                    </div>
+                    <p class="hint">⭐ избранное · ▶ смотрю · ⏳ буду смотреть · ✔ просмотрено · 🕘 история. Бан не
+                        удаляет аккаунт: пользователь не может войти, но данные сохраняются. «Новый код» привязывается
+                        мгновенно, но текст кода нужно передать пользователю — он вводит его при входе.</p>
+                    <div id="usersList">—</div>
+                </div>
+            </div>
+
+            <!-- ==================== TAB: PEOPLE ==================== -->
+            <div id="tab-people" class="tab-content">
+                <div class="card">
+                    <h2>Люди (актёры и съёмочная группа)</h2>
+                    <div class="tiles" id="peopleTiles">—</div>
+                    <div class="row" style="margin-top:12px">
+                        <div style="flex:3"><input id="peopleQ" placeholder="Поиск по имени или staff_id..."></div>
+                        <div style="flex:0 0 120px"><select id="peoplePageSize" onchange="loadPeople(1)">
+                                <option>25</option>
+                                <option selected>50</option>
+                                <option>100</option>
+                            </select></div>
+                        <div style="flex:0 0 auto"><button class="primary" onclick="loadPeople(1)">Показать</button></div>
+                    </div>
+                    <div id="peopleTableWrap" style="overflow-x:auto;margin-top:10px">—</div>
+                    <div style="display:flex;gap:10px;align-items:center;margin-top:10px">
+                        <button id="peoplePrev" onclick="peopleGo(-1)">‹ Назад</button>
+                        <span id="peoplePageInfo" style="font-size:12px;color:#9a9aa4">—</span>
+                        <button id="peopleNext" onclick="peopleGo(1)">Вперёд ›</button>
+                    </div>
+                    <p class="hint">Данные берутся из kp_staff / kp_title_staff (cache.db) — это и есть «БД людей»,
+                        на которую ссылаются тайтлы. Удаление человека убирает его и из составов; при следующем
+                        пересборе тайтла состав вернётся с Кинопоиска.</p>
+                </div>
+            </div>
+
+            <!-- ==================== TAB: SESSIONS ==================== -->
+            <div id="tab-sessions" class="tab-content">
+                <div class="card">
+                    <h2>Активные сессии</h2>
+                    <div class="row" style="margin-bottom:10px;align-items:center">
+                        <div style="flex:0 0 auto"><button onclick="loadSessions()">Обновить</button></div>
+                    </div>
+                    <p class="hint">Показан только хэш токена (первые 12 символов) — сам токен нигде не хранится.
+                        Истёкшие сессии удаляются при старте сервера или касании.</p>
+                    <div id="sessionsOut" style="overflow-x:auto">—</div>
+                </div>
+            </div>
+
+            <!-- ==================== TAB: REPORTS ==================== -->
+            <div id="tab-reports" class="tab-content">
+                <div class="card">
+                    <h2>Жалобы пользователей</h2>
+                    <div class="row" style="margin-bottom:10px;align-items:center">
+                        <div style="flex:0 0 160px"><label>Статус</label>
+                            <select id="repStatus" onchange="loadReports()">
+                                <option value="open" selected>открытые</option>
+                                <option value="fixed">исправленные</option>
+                                <option value="dismissed">отклонённые</option>
+                            </select>
+                        </div>
+                        <div style="flex:0 0 auto"><button onclick="loadReports()">Обновить</button></div>
+                        <div style="flex:0 0 auto"><button class="warn" onclick="bulkReports('dismiss')">✘ Отклонить все открытые</button></div>
+                        <div style="flex:0 0 auto"><button class="warn" onclick="bulkReports('delete')">🗑 Удалить показанные</button></div>
+                    </div>
+                    <p class="hint">«⟳ Пересканировать» — сбрасывает кэш источников тайтла и переспрашивает их (лечит
+                        «плеер не работает»). «В менеджере» — открывает каталог с поиском по названию жалобы.</p>
+                    <div id="reportsList" style="overflow-x:auto;margin-top:10px">—</div>
+                </div>
+            </div>
+
+            <!-- ==================== TAB: ACCESS ==================== -->
+            <div id="tab-access" class="tab-content">
+                <div class="card">
+                    <h2>Доступ по кодам</h2>
+                    <div class="row" style="align-items:center">
+                        <label style="display:flex;gap:8px;align-items:center;margin:0;font-size:14px;color:#eee">
+                            <input type="checkbox" id="accEnabled" onchange="setAccessPolicy(this.checked)"
+                                style="width:auto">
+                            Требовать код для регистрации и входа
+                        </label>
+                        <button onclick="addCode()">＋ Выдать код</button>
+                        <div style="min-width:180px"><input id="newLabel" placeholder="Имя/метка нового кода"></div>
+                        <div style="min-width:180px"><input id="newCustom" placeholder="свой код (пусто = авто)"></div>
+                    </div>
+                    <p class="hint" style="margin-top:8px">Текст кода показывается ОДИН раз при создании — сразу
+                        передавай человеку. «Свободен» = никому не выдан; если текст потерян, код бесполезен — удали и
+                        создай новый. Hash — отпечаток для отзыва, не сам код.</p>
+                    <pre id="codesList" style="margin-top:12px">—</pre>
+                </div>
+
+                <div class="card">
+                    <h2>Последние входы</h2>
+                    <pre id="loginsList" style="max-height:280px">—</pre>
+                </div>
+            </div>
+
+            <!-- ==================== TAB: AUDIT ==================== -->
+            <div id="tab-audit" class="tab-content">
+                <div class="card">
+                    <h2>Журнал действий администратора</h2>
+                    <div class="row" style="align-items:center">
+                        <div style="flex:0 0 130px"><label>Записей</label><input type="number" id="auditLimit"
+                                value="100" min="1" max="500"></div>
+                        <div style="flex:0 0 auto"><button class="primary" onclick="loadAudit()">Обновить</button></div>
+                    </div>
+                    <p class="hint">Пишутся все изменяющие запросы к /api/admin/* (POST/DELETE) и попытки входа в
+                        админку (успешные и нет).</p>
+                    <div id="auditList" style="margin-top:12px;max-height:520px;overflow-y:auto">—</div>
+                </div>
+            </div>
+
+            <!-- ==================== TAB: SETTINGS ==================== -->
+            <div id="tab-settings" class="tab-content">
+                <div class="card">
+                    <h2>Режим обслуживания</h2>
+                    <label style="display:flex;gap:8px;align-items:center;margin:0 0 10px;font-size:14px;color:#eee">
+                        <input type="checkbox" id="sMaintenance" style="width:auto">
+                        Включить: сайт отдаёт 503 всем, кроме админки
+                    </label>
+                    <label>Сообщение для посетителей</label>
+                    <input id="sMaintenanceMsg" placeholder="Идут технические работы. Скоро вернёмся.">
+                    <p class="hint">Админка и её API остаются доступны — режим выключается из неё же. Применяется сразу
+                        после сохранения. API при этом отвечает 503 с JSON, страницы — заглушкой.</p>
+                </div>
+                <div class="card">
+                    <h2>Кэш и поиск</h2>
+                    <div class="grid2">
+                        <div><label>Кэш главной, минут (1–720)</label><input type="number" id="sHomeTtl" min="1"
+                                max="720"></div>
+                        <div><label>Кэш Кинопоиска, дней (1–30)</label><input type="number" id="sKpTtl" min="1"
+                                max="30"></div>
+                        <div><label>Результатов поиска (10–50)</label><input type="number" id="sSearchLimit" min="10"
+                                max="50"></div>
+                    </div>
+                    <p class="hint">Кэш Кинопоиска экономит квоты: больше дней — реже повторные запросы, но дольше живут
+                        устаревшие данные (рейтинги, описания). Применяется к новым чтениям кэша.</p>
+                </div>
+                <div class="card">
+                    <h2>Telegram-уведомления</h2>
+                    <div class="grid2">
+                        <div><label>bot_token</label><input id="tgToken" type="password" placeholder="не задан"></div>
+                        <div><label>chat_id (узнать у @userinfobot)</label><input id="tgChat" placeholder="12345678">
+                        </div>
+                    </div>
+                    <div class="row" style="margin-top:14px;align-items:center">
+                        <div style="flex:0 0 auto"><button class="primary" onclick="saveTelegram('test')">💾 Сохранить и
+                                проверить</button></div>
+                        <div style="flex:0 0 auto"><button class="warn" onclick="saveTelegram('clear')">🗑
+                                Удалить</button></div>
+                    </div>
+                    <p class="hint">Уведомления: новые жалобы (мгновенно), исчерпание квот/ошибка сборщика (проверка раз
+                        в минуту).</p>
+                </div>
+                <div class="row">
+                    <button class="primary" onclick="saveSettings()">💾 Сохранить настройки</button>
+                </div>
+                <p class="msg" id="settingsMsg"></p>
+            </div>
+
+            <!-- ==================== TAB: BACKUPS ==================== -->
+            <div id="tab-backups" class="tab-content">
+                <div class="card">
+                    <h2>Бэкапы</h2>
+                    <div class="row" style="align-items:center">
+                        <div style="flex:0 0 auto"><button class="primary" onclick="createBackup()">📦 Создать бэкап
+                                сейчас</button></div>
+                        <span style="font-size:11px;color:#6a6a74">в архив: catalog.db, cache.db, api_keys.json,
+                            access_codes.json · хранится последних 10</span>
+                    </div>
+                    <p class="msg" id="backupsMsg"></p>
+                    <div id="backupsList" style="overflow-x:auto;margin-top:10px">—</div>
+                    <p class="hint">Базы копируются «живыми» через SQLite Backup API — безопасно во время работы сайта.
+                        Восстановление — только вручную: останови сервер, распакуй zip, замени файлы. В архиве лежат
+                        api_keys.json (ключи API!) — храни аккуратно, не выкладывай.</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- JSON Modal -->
+    <div id="jsonModalWrap" class="hidden"
+        style="position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,0.85);z-index:100;display:flex;align-items:center;justify-content:center;padding:20px; backdrop-filter: blur(4px);"
+        onclick="if(event.target===this && _modalDown===this)this.classList.add('hidden')">
+        <div
+            style="background:#0c0c0e;border:1px solid rgba(255,255,255,0.1);border-radius:14px;padding:24px;max-width:800px;width:100%;max-height:90vh;display:flex;flex-direction:column; box-shadow: 0 20px 50px rgba(0,0,0,0.5);">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px">
+                <h3 style="color:#f7d070;margin:0;font-size:16px">Raw JSON Inspector</h3>
+                <button onclick="document.getElementById('jsonModalWrap').classList.add('hidden')"
+                    style="padding:6px 12px">Закрыть</button>
+            </div>
+            <pre id="jsonModal"
+                style="flex:1;overflow:auto;margin:0;background:#050506;border:1px solid rgba(255,255,255,0.05);"></pre>
+        </div>
+    </div>
+
+    <!-- Secret Modal: одноразовые коды и пароли -->
+    <div id="secretModalWrap" class="hidden"
+        style="position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,0.85);z-index:110;display:flex;align-items:center;justify-content:center;padding:20px;backdrop-filter:blur(4px);"
+        onclick="if(event.target===this && _modalDown===this)closeSecret()">
+        <div
+            style="background:#0c0c0e;border:1px solid rgba(255,255,255,0.1);border-radius:14px;padding:24px;max-width:480px;width:100%;box-shadow:0 20px 50px rgba(0,0,0,0.5);">
+            <h3 style="color:#f7d070;margin:0 0 8px;font-size:16px">Одноразовый секрет</h3>
+            <p id="secretTitle" style="font-size:13px;color:#9a9aa4;margin-bottom:12px"></p>
+            <pre id="secretVal" style="user-select:all;margin-bottom:16px"></pre>
+            <div style="display:flex;gap:8px">
+                <button class="primary" onclick="copySecret()">📋 Копировать</button>
+                <button onclick="closeSecret()">Закрыть</button>
+            </div>
+            <p class="hint" style="margin-top:10px">Показывается один раз — скопируй сейчас.</p>
+        </div>
+    </div>
+
+    <!-- Edit Modal: ручное редактирование тайтла -->
+    <div id="editModalWrap" class="hidden"
+        style="position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,0.85);z-index:105;display:flex;align-items:center;justify-content:center;padding:20px;backdrop-filter:blur(4px);"
+        onclick="if(event.target===this && _modalDown===this)closeEdit()">
+        <div
+            style="background:#0c0c0e;border:1px solid rgba(255,255,255,0.1);border-radius:14px;padding:24px;max-width:680px;width:100%;max-height:90vh;overflow-y:auto;box-shadow:0 20px 50px rgba(0,0,0,0.5);">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+                <h3 id="editModalTitle" style="color:#f7d070;margin:0;font-size:16px">Редактирование тайтла</h3>
+                <button onclick="closeEdit()" style="padding:6px 12px">Закрыть</button>
+            </div>
+            <p id="editIdLabel" class="mono" style="margin-bottom:14px"></p>
+            <div class="grid2">
+                <div><label>Название *</label><input id="eTitle"></div>
+                <div><label>Оригинальное название</label><input id="eOrig"></div>
+                <div><label>Год</label><input id="eYear"></div>
+                <div><label>Тип</label>
+                    <select id="eType" onchange="eTypeChanged()"></select>
+                    <input id="eTypeCustom" class="hidden" placeholder="Свой вариант типа" style="margin-top:6px">          </div>
+                <div style="grid-column:1/-1"><label>Постер (URL)</label><input id="ePoster"></div>
+                <div style="grid-column:1/-1"><label>Фон (URL)</label><input id="eCover"></div>
+                <div><label>Кинопоиск ID</label><input id="eKp"></div>
+                <div><label>IMDB ID</label><input id="eImdb"></div>
+                <div><label>TMDB ID</label><input id="eTmdb"></div>
+                <div><label>Kodik ID</label><input id="eKodikId"></div>
+                <div style="grid-column:1/-1"><label>Kodik ссылка</label><input id="eKodikLink"></div>
+                <div><label>Anilibria ID</label><input id="eAniId"></div>
+                <div><label>Anilibria alias</label><input id="eAniAlias"></div>
+                <div style="grid-column:1/-1" id="seasonCardBox" class="hidden">
+                    <label style="display:flex;gap:8px;align-items:center;margin:0;font-size:13px;color:#eee">
+                        <input type="checkbox" id="eSeasonCard" style="width:auto" onchange="seasonCardToggle()">
+                        Карточка отдельного сезона (не склеивать по КП/IMDB/TMDB id)
+                    </label>
+                    <div class="row" style="margin-top:8px">
+                        <div style="flex:0 0 160px"><input type="number" id="eSeasonNum" min="1" placeholder="№ сезона"
+                                oninput="seasonSuffixUpdate()"></div>
+                        <p class="hint" style="flex:1;align-self:center;margin:0">Для тайтлов, где Кинопоиск
+                            объединил сезоны, а у Kodik они отдельные. KP ID подключит плеер Kinobox, но каталог не
+                            склеит карточки. К названию добавится «(N сезон)».</p>
+                    </div>
+                </div>
+                <div style="grid-column:1/-1"><label>Жанры (через запятую)</label><input id="eGenres"
+                        placeholder="Боевик, Драма, Триллер"></div>
+                <div style="grid-column:1/-1"><label>Краткое описание</label><textarea id="eShort" rows="2"></textarea>
+                </div>
+                <div style="grid-column:1/-1"><label>Описание</label><textarea id="eDesc" rows="5"></textarea></div>
+            </div>
+            <div style="display:flex;gap:8px;margin-top:16px">
+                <button class="primary" onclick="saveEdit()">💾 Сохранить</button>
+                <button onclick="closeEdit()">Отмена</button>
+            </div>
+            <p class="hint" style="margin-top:10px">canonical_id не меняется — на него уже ссылаются ссылки и история
+                пользователей. Пустое поле ID = очистить. Поиск и триграммы пересчитаются автоматически.</p>
+        </div>
+    </div>
+
+    <!-- Person Edit Modal -->
+    <div id="personModalWrap" class="hidden"
+        style="position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,0.85);z-index:105;display:flex;align-items:center;justify-content:center;padding:20px;"
+        onclick="if(event.target===this && _modalDown===this)closePerson()">
+        <div
+            style="background:#0c0c0e;border:1px solid rgba(255,255,255,0.1);border-radius:14px;padding:24px;max-width:560px;width:100%;max-height:90vh;overflow-y:auto;">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+                <h3 style="color:#f7d070;margin:0;font-size:16px">Редактирование человека</h3>
+                <button onclick="closePerson()" style="padding:6px 12px">Закрыть</button>
+            </div>
+            <p id="pEditId" class="mono" style="margin-bottom:14px"></p>
+            <div class="grid2">
+                <div><label>Имя (рус)</label><input id="pNameRu"></div>
+                <div><label>Имя (англ)</label><input id="pNameEn"></div>
+                <div><label>Профессия</label><input id="pProf"></div>
+                <div><label>Дата рождения</label><input id="pBirth"></div>
+                <div style="grid-column:1/-1"><label>Постер (URL)</label><input id="pPoster"></div>
+                <div><label>Рост, см</label><input id="pGrowth"></div>
+                <div><label>Место рождения</label><input id="pBirthPlace"></div>
+                <div style="grid-column:1/-1"><label>Биография</label><textarea id="pBio" rows="6"></textarea></div>
+            </div>
+            <div style="display:flex;gap:8px;margin-top:16px">
+                <button class="primary" onclick="savePerson()">💾 Сохранить</button>
+                <button onclick="closePerson()">Отмена</button>
+            </div>
+        </div>
+    </div>
+    
+    <!-- KP Details Edit Modal -->
+    <div id="kpDetModalWrap" class="hidden"
+        style="position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,0.85);z-index:105;display:flex;align-items:center;justify-content:center;padding:20px;"
+        onclick="if(event.target===this && _modalDown===this)closeKd()">
+        <div
+            style="background:#0c0c0e;border:1px solid rgba(255,255,255,0.1);border-radius:14px;padding:24px;max-width:760px;width:100%;max-height:90vh;overflow-y:auto;">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+                <h3 style="color:#f7d070;margin:0;font-size:16px">🎬 Детали Кинопоиска</h3>
+                <button onclick="closeKd()" style="padding:6px 12px">Закрыть</button>
+            </div>
+            <p id="kdSub" class="mono" style="margin-bottom:14px"></p>
+            <div class="group-h" style="margin-top:0">Трейлеры</div>
+            <div id="kdTrailers"></div>
+            <button style="padding:6px 12px;font-size:12px" onclick="kpAddRow('trailers')">＋ Трейлер</button>
+            <div class="group-h">Похожие</div>
+            <div id="kdSimilars"></div>
+            <button style="padding:6px 12px;font-size:12px" onclick="kpAddRow('similars')">＋ Похожий</button>
+            <div class="group-h">Сиквелы / приквелы / ремейки</div>
+            <div id="kdSequels"></div>
+            <button style="padding:6px 12px;font-size:12px" onclick="kpAddRow('sequels')">＋ Связанный</button>
+            <div class="group-h">Факты («О фильме», JSON)</div>
+            <textarea id="kdFacts" rows="8" style="font-family:monospace;font-size:12px"></textarea>
+            <div style="display:flex;gap:8px;margin-top:16px;flex-wrap:wrap">
+                <button class="primary" onclick="saveKd()">💾 Сохранить</button>
+                <button class="warn" onclick="rebuildKd()">⟳ Пересобрать с Кинопоиска</button>
+            </div>
+            <p class="hint" style="margin-top:10px">«Пересобрать» удаляет сохранённые детали — при следующем открытии
+                тайтла на сайте они запросятся у КП заново (лечит ложные сиквелы и пустые трейлеры). URL трейлера
+                можно вставить любой: YouTube-ссылка откроется в плеере YouTube, виджет КП — через прокси сайта.</p>
+        </div>
+    </div>
+
+    <!-- Preview Modal: предпросмотр карточки -->
+    <div id="previewModalWrap" class="hidden"
+        style="position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,0.85);z-index:102;display:flex;align-items:center;justify-content:center;padding:20px;backdrop-filter:blur(4px);"
+        onclick="if(event.target===this && _modalDown===this)closePreview()">
+        <div
+            style="background:#0c0c0e;border:1px solid rgba(255,255,255,0.1);border-radius:14px;padding:24px;max-width:640px;width:100%;max-height:90vh;overflow-y:auto;box-shadow:0 20px 50px rgba(0,0,0,0.5);">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
+                <h3 style="color:#f7d070;margin:0;font-size:16px">Карточка тайтла</h3>
+                <div style="display:flex;gap:8px">
+                    <button onclick="closePreview(); openEdit(previewId)" style="padding:6px 12px">✎ Редактировать</button>
+                    <button onclick="closePreview()" style="padding:6px 12px">Закрыть</button>
+                </div>
+            </div>
+            <div id="previewBody"></div>
+        </div>
+    </div>
+
+    <div id="toasts"></div>
+
+    <script>
+        'use strict';
+        const $ = s => document.querySelector(s);
+        const STATE_RU = { idle: 'Ожидание', running: 'Работает', paused: 'Пауза', quota: 'Лимит исчерпан', error: 'Ошибка' };
+        const STATE_CL = { idle: 'b-idle', running: 'b-run', paused: 'b-paused', quota: 'b-quota', error: 'b-error' };
+        const TABS = ['dashboard', 'catalog', 'cache', 'api', 'keys', 'users', 'people', 'sessions', 'reports', 'access', 'audit', 'settings', 'backups'];
+        const DBG_LABELS = {
+            local: 'Локальный каталог (fuzzy/триграммы)', kinopoisk: 'Кинопоиск API',
+            kodik: 'Kodik', anilibria: 'Anilibria', tmdb: 'TMDB',
+            hydrate: 'Склейка + запись в каталог'
+        };
+        const SRC_LABELS = {
+            tmdb: 'TMDB', anilibria: 'Anilibria', kodik: 'Kodik',
+            kinopoisk_api1: 'Кинопоиск API1 (хост)', kinopoisk_api2: 'Кинопоиск API2 (хост)'
+        };
+        let poll = null;
+        let loggedIn = false;
+        let lastSecret = '';
+        let catLoaded = false;
+        let catRowsById = {};
+        let catPage = 1, catPageSize = 50, catTotal = 0;
+        let editId = '';
+        let pendingDeleteQuery = '', pendingDeleteCount = 0;
+
+        /* ---------- Безопасность и утилиты ---------- */
+        function esc(s) {
+            return String(s ?? '').replace(/[&<>"'`]/g, ch =>
+                ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;', '`': '&#96;' }[ch]));
+        }
+        function randomPassword(len = 12) {
+            const abc = 'abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+            const buf = new Uint32Array(len);
+            crypto.getRandomValues(buf);
+            return Array.from(buf, x => abc[x % abc.length]).join('');
+        }
+        function toast(msg, isErr) {
+            let box = $('#toasts');
+            if (!box) { box = document.createElement('div'); box.id = 'toasts'; document.body.appendChild(box); }
+            const t = document.createElement('div');
+            t.className = 'toast' + (isErr ? ' err' : '');
+            t.textContent = msg;
+            box.appendChild(t);
+            setTimeout(() => t.remove(), 5000);
+        }
+        function showSecret(title, value) {
+            lastSecret = String(value ?? '');
+            const w = $('#secretModalWrap');
+            if (!w) { alert(title + ':\n\n' + lastSecret); return; }
+            $('#secretTitle').textContent = title;
+            $('#secretVal').textContent = lastSecret;
+            w.classList.remove('hidden');
+        }
+        async function copySecret() {
+            try { await navigator.clipboard.writeText(lastSecret); toast('Скопировано в буфер'); }
+            catch (e) { toast('Не удалось скопировать — выдели текст вручную', true); }
+        }
+        function closeSecret() { const w = $('#secretModalWrap'); if (w) w.classList.add('hidden'); }
+        function fmtTime(ts) { return ts ? new Date(ts * 1000).toLocaleString() : '—'; }
+        function setReportBadge(n) {
+            const b = $('#repTabCnt');
+            if (b) { b.textContent = n > 99 ? '99+' : n; b.classList.toggle('show', n > 0); }
+        }
+
+        /* ---------- Шапка: индикатор сборщика + автообновление статистики ---------- */
+        let slowPoll = null, dashAuto = null;
+        const HDR_STATE = {
+            idle: ['Ожидание', '#cbd5e1'], running: ['● Сборщик работает', '#4ade80'],
+            paused: ['Пауза сборщика', '#fbbf24'], quota: ['Лимит · ждёт сброса', '#fb7185'],
+            error: ['Ошибка сборщика', '#fb7185']
+        };
+        function renderBuilderBadge(b) {
+            const el = $('#bldrState');
+            if (!el) return;
+            const st = HDR_STATE[b.state] || ['—', '#cbd5e1'];
+            el.textContent = st[0];
+            el.style.color = st[1];
+            el.classList.remove('hidden');
+        }
+        function startSlowPoll() {
+            stopSlowPoll();
+            slowPoll = setInterval(async () => {
+                if (document.hidden || !loggedIn) return;
+                if (document.querySelector('.tab.active')?.dataset.tab === 'dashboard') return;
+                try { const d = await api('/api/admin/overview'); renderBuilderBadge(d.builder || {}); }
+                catch (e) { }
+            }, 20000);
+        }
+        function stopSlowPoll() { if (slowPoll) { clearInterval(slowPoll); slowPoll = null; } }
+        function startDashAuto() { stopDashAuto(); dashAuto = setInterval(() => { if (!document.hidden) loadDashboard(false); }, 60000); }
+        function stopDashAuto() { if (dashAuto) { clearInterval(dashAuto); dashAuto = null; } }
+
+        /* ---------- Поллинг: только при видимой вкладке и открытом «Обзоре» ---------- */
+        function startPoll() { stopPoll(); poll = setInterval(refresh, 2500); refresh(); }
+        function stopPoll() { if (poll) { clearInterval(poll); poll = null; } }
+        document.addEventListener('visibilitychange', () => {
+            if (document.hidden || !loggedIn) { stopPoll(); return; }
+            if (document.querySelector('.tab.active')?.dataset.tab === 'dashboard') startPoll();
+        });
+
+        /* ---------- Табы + deep-link ---------- */
+        function activateTab(name) {
+            document.querySelectorAll('.tab').forEach(x => x.classList.toggle('active', x.dataset.tab === name));
+            document.querySelectorAll('.tab-content').forEach(x => x.classList.toggle('active', x.id === 'tab-' + name));
+            if (!loggedIn) return;
+            if (name === 'dashboard') { startPoll(); loadDashboard(false); loadGrowth(); startDashAuto(); }
+            else { stopPoll(); stopDashAuto(); }
+            if (name === 'audit') loadAudit();
+            if (name === 'cache') loadCache();
+            if (name === 'people') { loadPeopleStats(); loadPeople(); }
+            if (name === 'keys') { loadKeysStatus(); loadKeysHistory(); }
+            if (name === 'users') loadUsers();
+            if (name === 'sessions') loadSessions();
+            if (name === 'reports') loadReports();
+            if (name === 'settings') { loadSettings(); loadTelegram(); }
+            if (name === 'backups') loadBackups();
+            if (name === 'catalog' && !catLoaded) { catLoaded = true; loadCatalogList(1); }
+        }
+        document.querySelectorAll('.tab').forEach(t => t.addEventListener('click', () => {
+            activateTab(t.dataset.tab);
+            try { history.replaceState(null, '', '#' + t.dataset.tab); } catch (e) { }
+        }));
+        window.addEventListener('load', () => {
+            const h = location.hash.slice(1);
+            if (TABS.includes(h)) activateTab(h);
+        });
+
+        /* ---------- Вход ---------- */
+        async function api(path, opts) {
+            const res = await fetch(path, Object.assign({ headers: { 'Content-Type': 'application/json' } }, opts || {}));
+            if (res.status === 401) { showLogin(); throw new Error('Требуется вход') }
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok) throw new Error(data.detail || ('HTTP ' + res.status));
+            return data;
+        }
+        function showLogin() {
+            loggedIn = false; stopPoll(); stopDashAuto(); stopSlowPoll();
+            $('#bldrState')?.classList.add('hidden');
+            $('#loginBox').classList.remove('hidden'); $('#dash').classList.add('hidden');
+            const h = $('#hdrLogout'); if (h) h.classList.add('hidden');
+        }
+        function showDash() {
+            loggedIn = true;
+            $('#loginBox').classList.add('hidden'); $('#dash').classList.remove('hidden');
+            const h = $('#hdrLogout'); if (h) h.classList.remove('hidden');
+            refresh(); loadKeys(); loadAccess(); loadDashboard(false); startSlowPoll();
+            if (document.querySelector('.tab.active')?.dataset.tab === 'dashboard') startPoll();
+        }
+        async function doLogin(e) {
+            e.preventDefault();
+            try {
+                await api('/api/admin/login', { method: 'POST', body: JSON.stringify({ password: $('#pw').value }) });
+                $('#pw').value = ''; showDash();
+            } catch (err) { $('#loginMsg').textContent = err.message }
+        }
+        async function doLogout() { try { await api('/api/admin/logout', { method: 'POST' }) } catch (e) { } showLogin(); }
+
+        /* ---------- Обзор (лёгкий, поллинг 2.5с) ---------- */
+        function tile(k, v) { return `<div class="tile"><div class="v">${esc(v)}</div><div class="k">${esc(k)}</div></div>` }
+
+        function renderQuotas(u) {
+            if (!u) return;
+            const makeBar = (label, pool) => {
+                if (!pool || !pool.configured) return `<div class="quota-bar"><div class="quota-label">${label}</div><div class="quota-text" style="color:#6a6a74">нет ключей</div></div>`;
+                const limit = pool.total_limit, rem = pool.total_remaining;
+                const pct = limit > 0 ? Math.max(0, Math.min(100, (rem / limit) * 100)) : 0;
+                let cls = '';
+                if (pct <= 10) cls = 'danger';
+                else if (pct <= 30) cls = 'warn';
+                return `<div class="quota-bar"><div class="quota-label">${label}</div><div class="quota-track"><div class="quota-fill ${cls}" style="width:${pct}%"></div></div><div class="quota-text">${esc(rem)} / ${esc(limit)}</div></div>`;
+            };
+            $('#quotas').innerHTML = [
+                makeBar('API1 (Сайт)', u.api1?.site), makeBar('API1 (Сборщик)', u.api1?.builder),
+                makeBar('API2 (Сайт)', u.api2?.site), makeBar('API2 (Сборщик)', u.api2?.builder)
+            ].join('');
+        }
+
+        async function refresh() {
+            let d; try { d = await api('/api/admin/overview') } catch (e) { return }
+            const b = d.builder || {}, u = d.usage;
+            const stateTxt = (b.state === 'quota' && b.auto_resume)
+                ? 'Лимит · ждёт сброса' : (STATE_RU[b.state] || esc(b.state));
+            $('#tiles').innerHTML =
+                `<span class="badge ${STATE_CL[b.state] || 'b-idle'}">${stateTxt}</span>` +
+                (b.phase_text && b.state !== 'idle' ? tile('Что происходит', b.phase_text) : '') +
+                tile('Сейчас собирается', b.current) +
+                tile('Шагов сделано', b.pages_done) +
+                tile('Добавлено за прогон', b.items_added) +
+                (b.queue_total ? tile('Осталось ID в очереди', b.queue_left + ' / ' + b.queue_total) : '') +
+                (b.queue_total && b.queue_left > 0 && (u.api1?.builder?.total_limit || 0) > 0
+                    ? tile('Очередь закончится ~', new Date(Date.now() +
+                        Math.ceil(b.queue_left / u.api1.builder.total_limit) * 86400000).toLocaleDateString())
+                    : '') +
+                tile('Всего тайтлов в БД', d.titles);
+            const lg = $('#log');
+            lg.innerHTML = (b.logs || []).map(l =>
+                `<span style="color:${/недоступен|Ошибка|429/.test(l) ? '#fb7185' : ''}">${esc(l)}</span>`
+            ).join('\n') || '—';
+            lg.scrollTop = lg.scrollHeight;
+            const ph = $('#bldPhase');
+            if (ph) {
+                let t = b.phase_text ? '▸ ' + b.phase_text : '';
+                if (b.queue_total) t += (t ? ' · ' : '') + `в очереди ${b.queue_left} из ${b.queue_total} ID`;
+                if (b.state === 'quota' && b.auto_resume) t += ' · продолжится само после сброса лимита';
+                ph.textContent = t;
+            }
+            const ar = $('#autoResume');
+            if (ar && document.activeElement !== ar) ar.checked = !!b.auto_resume;
+            renderBuilderBadge(b);
+            renderTrigramTiles(d.trigram_index, d.titles);
+            renderQuotas(u);
+        }
+
+        function renderTrigramTiles(t, totalTitles) {
+            if (!t) return;
+            const r = t.rebuild || {};
+            const pct = r.total ? Math.round(100 * r.done / r.total) : null;
+            const badge = r.running
+                ? `<span class="badge b-run">Строится${pct !== null ? ' — ' + pct + '%' : ''}</span>`
+                : (r.error ? `<span class="badge b-error">Ошибка</span>` : `<span class="badge b-idle">Не запущена</span>`);
+            $('#trigramTiles').innerHTML = badge +
+                tile('Проиндексировано', t.indexed_titles) +
+                tile('Всего в БД', totalTitles ?? '—');
+            const btn = $('#btnRebuildTrigrams');
+            if (btn) btn.disabled = !!r.running;
+            const m = $('#trigramMsg'); m.className = 'msg';
+            if (r.running) m.textContent = `Идёт перестройка: ${r.done}/${r.total}${pct !== null ? ' (' + pct + '%)' : ''}…`;
+            else if (r.error) m.textContent = 'Ошибка: ' + r.error;
+            else if (r.finished_at) { m.classList.add('okmsg'); m.textContent = `✔ Готово: ${t.indexed_titles} тайтлов`; }
+            else m.textContent = '';
+        }
+        async function rebuildTrigrams() {
+            const m = $('#trigramMsg'); m.className = 'msg'; m.textContent = 'Запускаю…';
+            try {
+                const r = await api('/api/admin/catalog/rebuild-trigrams', { method: 'POST' });
+                m.classList.add('okmsg'); m.textContent = r.started ? '✔ Запущена в фоне' : 'Уже выполняется';
+                refresh();
+            } catch (err) { m.textContent = 'Ошибка: ' + err.message }
+        }
+
+        /* ---------- Рост каталога ---------- */
+        async function loadGrowth() {
+            let d; try { d = await api('/api/admin/catalog/growth?days=90'); } catch (e) { return; }
+            const pts = (d.points || []).slice();
+            if (d.current != null) pts.push({ day: 'now', titles: d.current });
+            const box = $('#growthChart');
+            if (!box) return;
+            if (pts.length < 2) { box.innerHTML = '<p class="hint">Пока меньше двух замеров — график появится через день-два.</p>'; return; }
+            box.innerHTML = renderGrowthChart(pts);
+        }
+        function renderGrowthChart(pts) {
+            const W = 720, H = 170, PL = 48, PR = 14, PT = 12, PB = 24;
+            const cw = W - PL - PR, ch = H - PT - PB;
+            const max = Math.max(...pts.map(p => p.titles)) || 1;
+            const min = Math.min(...pts.map(p => p.titles));
+            const lo = Math.max(0, min - Math.max(100, (max - min) * 0.15));
+            const y = v => PT + ch - ((v - lo) / Math.max(1, max - lo)) * ch;
+            const x = i => PL + (pts.length > 1 ? i / (pts.length - 1) * cw : cw / 2);
+            let svg = `<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;font-family:system-ui">`;
+            for (let i = 0; i <= 3; i++) {
+                const yy = PT + ch * (1 - i / 3);
+                svg += `<line x1="${PL}" y1="${yy}" x2="${W - PR}" y2="${yy}" stroke="rgba(255,255,255,.06)"/>`;
+                svg += `<text x="${PL - 6}" y="${yy + 4}" text-anchor="end" font-size="10" fill="#6a6a74">${Math.round(lo + (max - lo) * i / 3)}</text>`;
+            }
+            svg += `<polyline points="${pts.map((p, i) => `${x(i).toFixed(1)},${y(p.titles).toFixed(1)}`).join(' ')}" fill="none" stroke="#4ade80" stroke-width="2"/>`;
+            const li = pts.length - 1;
+            svg += `<circle cx="${x(li)}" cy="${y(pts[li].titles)}" r="4" fill="#4ade80"/>`;
+            svg += `<text x="${Math.max(x(li), PL + 60)}" y="${Math.max(10, y(pts[li].titles) - 8)}" text-anchor="end" font-size="11" fill="#4ade80">${pts[li].titles}</text>`;
+            const step = Math.ceil(pts.length / 8);
+            pts.forEach((p, i) => {
+                if (p.day !== 'now' && (i % step === 0 || i === 0))
+                    svg += `<text x="${x(i)}" y="${H - 6}" text-anchor="middle" font-size="9" fill="#6a6a74">${p.day.slice(5)}</text>`;
+            });
+            return svg + '</svg>';
+        }
+
+        /* ---------- Расширенная статистика ---------- */
+        function fmtUptime(s) {
+            s = Number(s) || 0;
+            if (s < 60) return s + ' с';
+            if (s < 3600) return Math.floor(s / 60) + ' мин';
+            if (s < 86400) return Math.floor(s / 3600) + ' ч ' + Math.floor((s % 3600) / 60) + ' мин';
+            return Math.floor(s / 86400) + ' д ' + Math.floor((s % 86400) / 3600) + ' ч';
+        }
+        async function loadDashboard(force) {
+            let d;
+            try { d = await api('/api/admin/dashboard' + (force ? '?force=1' : '')); }
+            catch (e) { return; }
+            const c = d.catalog || {}, u = d.users || {}, db = d.db || {};
+            setReportBadge(u.open_reports ?? 0);
+            const noKpTile = `<div class="tile click" data-act="noKp"><div class="v">${esc(c.missing_kp ?? '—')}</div><div class="k">Без kinopoisk_id →</div></div>`;
+            const repTile = `<div class="tile click" data-act="repTab"><div class="v">${esc(u.open_reports ?? '—')}</div><div class="k">Открытых жалоб →</div></div>`;
+            $('#catalogTiles').innerHTML =
+                tile('Всего тайтлов', c.total ?? '—') +
+                tile('Фильмы', c.movie ?? '—') +
+                tile('Сериалы', c.series ?? '—') +
+                tile('Аниме', c.anime ?? '—') +
+                tile('Мультфильмы', c.cartoon ?? '—') +
+                tile('Другое', c.other ?? '—') +
+                noKpTile +
+                `<div class="tile click" data-act="noPoster"><div class="v">${esc(c.missing_poster ?? '—')}</div><div class="k">Без постера →</div></div>` +
+                `<div class="tile click" data-act="noDesc"><div class="v">${esc(c.missing_desc ?? '—')}</div><div class="k">Без описания →</div></div>` +
+                tile('Обновлено сегодня', c.updated_today ?? '—');
+            $('#siteTiles').innerHTML =
+                repTile +
+                tile('Пользователей', u.total ?? '—') +
+                tile('Людей в БД', u.people ?? '—') +
+                tile('Связей человек→тайтл', u.people_links ?? '—') +
+                tile('Активных сессий', u.active_sessions ?? '—') +
+                tile('Админ-сессий', u.admin_sessions ?? '—') +
+                tile('Неудачных входов за 24ч', u.failed_logins_24h ?? '—') +
+                tile('Записей в кэше', u.cache_rows ?? '—') +
+                tile('catalog.db', (db.catalog_db_mb ?? 0) + ' МБ') +
+                tile('cache.db', (db.cache_db_mb ?? 0) + ' МБ') +
+                tile('Онлайн сейчас', u.online_now ?? '—') +
+                tile('Аптайм процесса', fmtUptime(d.uptime_seconds));
+            const age = Math.max(0, Math.round(Date.now() / 1000 - (d.generated_at || 0)));
+            $('#dashNote').textContent = 'пересчитано ' + (age < 5 ? 'только что' : age + ' с назад') + (d.cached ? ' · из кэша' : '');
+        }
+
+        /* ---------- Менеджер каталога ---------- */
+        async function loadCatalogList(page) {
+            if (page) catPage = Math.max(1, page);
+            catPageSize = parseInt($('#catPageSize').value, 10) || 50;
+            const f = {
+                q: ($('#catQ').value || '').trim(),
+                type: $('#catType').value,
+                y1: parseInt($('#catY1').value, 10) || 0,
+                y2: parseInt($('#catY2').value, 10) || 0,
+                noKp: $('#catNoKp').checked,
+                noPoster: $('#catNoPoster').checked,
+                noDesc: $('#catNoDesc').checked,
+                noPoster: $('#catNoPoster').checked,
+                noDesc: $('#catNoDesc').checked,
+            };
+            $('#catTableWrap').innerHTML = '<div class="msg" style="min-height:40px">Загрузка…</div>';
+            const qs = 'q=' + encodeURIComponent(f.q) + '&type=' + encodeURIComponent(f.type) +
+                '&year_from=' + f.y1 + '&year_to=' + f.y2 + '&missing_kp=' + f.noKp +
+                '&missing_poster=' + f.noPoster + '&missing_desc=' + f.noDesc + '&no_poster=' + f.noPoster + '&no_desc=' + f.noDesc +
+                '&page=' + catPage + '&page_size=' + catPageSize;
+            try {
+                const d = await api('/api/admin/catalog/list?' + qs);
+                renderCatalogList(d);
+            } catch (e) {
+                $('#catTableWrap').innerHTML = '<div class="msg">Ошибка: ' + esc(e.message) + '</div>';
+                $('#catPageInfo').textContent = '—';
+            }
+        }
+        function renderCatalogList(d) {
+            catRowsById = {};
+            catTotal = d.total; catPage = d.page; catPageSize = d.page_size;
+            const items = d.items || [];
+            if (!items.length) {
+                $('#catTableWrap').innerHTML = '<div class="msg" style="min-height:40px">Ничего не найдено — ослабь фильтры или уточни запрос.</div>';
+            } else {
+                const rows = items.map(it => {
+                    catRowsById[it.id] = it;
+                    const img = it.poster
+                        ? `<img class="t-poster" src="/api/img?url=${encodeURIComponent(it.poster)}" alt="" onerror="this.remove()">`
+                        : '<div class="t-poster"></div>';
+                    const tags = [];
+                    if (it.kinopoiskId) tags.push('KP ' + esc(it.kinopoiskId));
+                    if (it.imdbId) tags.push('IMDB ' + esc(it.imdbId));
+                    if (it.tmdbId) tags.push('TMDB ' + esc(it.tmdbId));
+                    if (it.sources?.kodik?.id) tags.push('KODIK');
+                    if (it.sources?.anilibria?.id) tags.push('ANILIB');
+                    return `<tr>
+                        <td>${img}</td>
+                        <td><div class="t-title">${esc(it.title)}</div><div class="t-sub">${esc(it.original_title || '')}</div></td>
+                        <td>${esc(it.year || '—')}</td>
+                        <td>${esc(it.type || '—')}</td>
+                        <td>${it.rating_kp ?? '—'}</td>
+                        <td>${tags.map(t => `<span class="idtag">${t}</span>`).join('') || '<span class="t-sub">нет ID</span>'}</td>
+                        <td class="t-actions">
+                            <button data-act="preview" data-id="${esc(it.id)}" title="Предпросмотр карточки">👁</button>
+                            <button data-act="json" data-id="${esc(it.id)}">JSON</button>
+                            <button data-act="edit" data-id="${esc(it.id)}">✎</button>
+                            <button data-act="recheck" data-id="${esc(it.id)}" title="Пересканировать источники">⟳</button>
+                            <button data-act="kpDet" data-kp="${esc(it.kinopoiskId || '')}" title="Детали КП: трейлеры, сиквелы, факты">🎬</button>
+                            <button class="warn" data-act="del" data-id="${esc(it.id)}">🗑</button>
+                            <a href="/t/${encodeURIComponent(it.id)}" target="_blank" rel="noopener" class="btn-link">↗</a>
+                        </td>
+                    </tr>`;
+                }).join('');
+                $('#catTableWrap').innerHTML = `<table class="ctable">
+                    <thead><tr><th></th><th>Название</th><th>Год</th><th>Тип</th><th>КП</th><th>ID</th><th>Действия</th></tr></thead>
+                    <tbody>${rows}</tbody></table>`;
+            }
+            const pages = Math.max(1, Math.ceil(catTotal / catPageSize));
+            $('#catPageInfo').textContent = `стр. ${catPage} из ${pages} · записей: ${catTotal}${d.total_capped ? '+' : ''}`;
+            $('#catPrev').disabled = catPage <= 1;
+            $('#catNext').disabled = catPage >= pages;
+        }
+
+        async function deleteFiltered() {
+            if (!confirm('Удалить ВСЕ записи под ТЕКУЩИМИ фильтрами менеджера? Сначала соберу список и покажу количество (до 10 000).')) return;
+            const qs0 = 'q=' + encodeURIComponent(($('#catQ').value || '').trim()) +
+                '&type=' + encodeURIComponent($('#catType').value) +
+                '&year_from=' + (parseInt($('#catY1').value, 10) || 0) +
+                '&year_to=' + (parseInt($('#catY2').value, 10) || 0) +
+                '&missing_kp=' + $('#catNoKp').checked +
+                '&missing_poster=' + $('#catNoPoster').checked +
+                '&missing_desc=' + $('#catNoDesc').checked;
+            const ids = [];
+            let total = 0, page = 1;
+            toast('Собираю записи по фильтрам…');
+            try {
+                while (page <= 100) {
+                    const d = await api('/api/admin/catalog/list?' + qs0 + '&page=' + page + '&page_size=100');
+                    total = d.total;
+                    (d.items || []).forEach(it => ids.push(it.id));
+                    if (!d.items?.length || ids.length >= total) break;
+                    page++;
+                }
+            } catch (e) { toast('Ошибка: ' + e.message, true); return; }
+            if (!ids.length) { toast('Под фильтры ничего не попало'); return; }
+            if (!confirm(`Найдено ${total}, собрано ${ids.length}. УДАЛИТЬ? Действие необратимо.`)) return;
+            let deleted = 0;
+            for (let i = 0; i < ids.length; i += 500) {
+                try {
+                    const r = await api('/api/admin/catalog/delete', { method: 'POST', body: JSON.stringify({ ids: ids.slice(i, i + 500) }) });
+                    deleted += (r.deleted || 0);
+                } catch (e) { toast('Ошибка: ' + e.message, true); break; }
+            }
+            toast(`✔ Удалено: ${deleted}`);
+            loadCatalogList(1);
+        }
+
+        function catGo(delta) { if (catPage + delta >= 1) loadCatalogList(catPage + delta); }
+
+        /* ---------- Пересканирование источников тайтла ---------- */
+        async function recheckSources(id) {
+            toast('Пересканирую источники…');
+            try {
+                const r = await api('/api/admin/catalog/recheck', { method: 'POST', body: JSON.stringify({ id }) });
+                const srcs = Object.keys(r.sources || {});
+                toast(srcs.length ? '✔ Источники: ' + srcs.join(', ') : 'Играбельных источников не найдено', !srcs.length);
+                if (catLoaded) loadCatalogList();
+            } catch (e) { toast(e.message, true); }
+        }
+
+        /* ---------- Предпросмотр карточки ---------- */
+        let previewId = '';
+        function openPreview(id) {
+            const it = catRowsById[id];
+            if (!it) { viewJson(id); return; }
+            previewId = id;
+            const img = it.poster
+                ? `<img src="/api/img?url=${encodeURIComponent(it.poster)}" alt="" style="width:150px;height:225px;object-fit:cover;border-radius:10px;background:#08080a;flex-shrink:0">`
+                : '<div style="width:150px;height:225px;border-radius:10px;background:#141417;flex-shrink:0"></div>';
+            const ids = [];
+            if (it.kinopoiskId) ids.push('KP ' + esc(it.kinopoiskId));
+            if (it.imdbId) ids.push('IMDB ' + esc(it.imdbId));
+            if (it.tmdbId) ids.push('TMDB ' + esc(it.tmdbId));
+            if (it.sources?.kodik?.id) ids.push('KODIK');
+            if (it.sources?.anilibria?.id) ids.push('ANILIB');
+            $('#previewBody').innerHTML = `
+                <div style="display:flex;gap:16px">
+                    ${img}
+                    <div style="min-width:0">
+                        <div style="font-size:18px;font-weight:700;color:#fff">${esc(it.title)}</div>
+                        <div class="t-sub" style="max-width:none">${esc(it.original_title || '')}</div>
+                        <div style="margin-top:6px;font-size:13px;color:#cbd5e1">${esc(it.year || '—')} · ${esc(it.type || '—')}${it.rating_kp != null ? ' · КП: ' + esc(it.rating_kp) : ''}</div>
+                        <div style="margin-top:4px">${ids.map(t => `<span class="idtag">${t}</span>`).join('') || '<span class="t-sub">нет ID</span>'}</div>
+                        ${it.genres?.length ? `<div style="margin-top:6px;font-size:12px;color:#9a9aa4">${esc(it.genres.join(', '))}</div>` : ''}
+                        <div class="t-actions" style="margin-top:10px">
+                            <button data-act="json" data-id="${esc(it.id)}">JSON</button>
+                            <button data-act="recheck" data-id="${esc(it.id)}">⟳ Источники</button>
+                            <a href="/t/${encodeURIComponent(it.id)}" target="_blank" rel="noopener" class="btn-link">↗ На сайт</a>
+                        </div>
+                    </div>
+                </div>
+                <div style="margin-top:14px;font-size:13px;color:#b6b6be;line-height:1.55;white-space:pre-wrap">${esc(it.description || 'Описание отсутствует.')}</div>`;
+            $('#previewModalWrap').classList.remove('hidden');
+        }
+        function closePreview() { const w = $('#previewModalWrap'); if (w) w.classList.add('hidden'); }
+
+        /* ---------- Редактирование тайтла ---------- */
+        function openEdit(id) {
+            const it = catRowsById[id];
+            if (!it) { toast('Запись не найдена в текущей таблице', true); return; }
+            editId = id;
+            $('#editModalTitle').textContent = 'Редактирование тайтла';
+            $('#seasonCardBox').classList.add('hidden');
+            $('#editIdLabel').textContent = id;
+            $('#eTitle').value = it.title || '';
+            $('#eOrig').value = it.original_title || '';
+            $('#eYear').value = it.year || '';
+            setEType(it.type || 'Фильм');
+            $('#ePoster').value = it.poster || '';
+            $('#eCover').value = it.cover || '';
+            $('#eKp').value = it.kinopoiskId || '';
+            $('#eImdb').value = it.imdbId || '';
+            $('#eTmdb').value = it.tmdbId || '';
+            $('#eKodikId').value = it.sources?.kodik?.id || '';
+            $('#eKodikLink').value = it.sources?.kodik?.link || '';
+            $('#eAniId').value = it.sources?.anilibria?.id || '';
+            $('#eAniAlias').value = it.sources?.anilibria?.alias || '';
+            $('#eGenres').value = Array.isArray(it.genres) ? it.genres.join(', ') : String(it.genres || '').replace(/^\[|\]$/g, '').replace(/"/g, '');
+            $('#eShort').value = it.shortDescription || '';
+            $('#eDesc').value = it.description || '';
+            editDirty = false;
+            $('#editModalWrap').classList.remove('hidden');
+        }
+        let editDirty = false;
+        function closeEdit(force) {
+            const w = $('#editModalWrap');
+            if (!w || w.classList.contains('hidden')) return;
+            if (!force && editDirty && !confirm('В карточке есть несохранённые изменения. Закрыть без сохранения?')) return;
+            w.classList.add('hidden');
+            editDirty = false;
+        }
+        $('#editModalWrap').addEventListener('input', () => { editDirty = true; });
+        function seasonCardToggle() { seasonSuffixUpdate(); }
+        function seasonSuffixUpdate() {
+            const t = $('#eTitle'), cb = $('#eSeasonCard'); if (!t || !cb) return;
+            const n = parseInt($('#eSeasonNum').value, 10) || 0;
+            const base = t.value.replace(/\s*\(\d+\s*сезон\)\s*$/, '').trim();
+            if (!base) return;
+            if (cb.checked && n > 0) {
+                const withSuff = base + ` (${n} сезон)`;
+                if (t.value !== withSuff) t.value = withSuff;
+            } else if (t.value !== base && /\(\d+\s*сезон\)\s*$/.test(t.value)) {
+                t.value = base;
+            }
+        }
+        const E_TYPES = ['Фильм', 'Сериал', 'Аниме', 'Мультфильм', 'Мультсериал'];
+        function eTypeOptions() {
+            const sel = $('#eType');
+            if (sel && !sel.options.length) {
+                sel.innerHTML = E_TYPES.map(t => `<option value="${t}">${t}</option>`).join('')
+                    + '<option value="__custom">Другое…</option>';
+            }
+            return sel;
+        }
+        function setEType(val) {
+            const sel = eTypeOptions(), cus = $('#eTypeCustom');
+            if (!sel) return;
+            if (E_TYPES.includes(val)) { sel.value = val; cus.classList.add('hidden'); cus.value = ''; }
+            else { sel.value = '__custom'; cus.classList.remove('hidden'); cus.value = val || ''; }
+        }
+        function eTypeChanged() {
+            const cus = $('#eTypeCustom');
+            const custom = $('#eType').value === '__custom';
+            cus.classList.toggle('hidden', !custom);
+            if (!custom) cus.value = '';
+        }
+        function getEType() {
+            const v = $('#eType').value;
+            return v === '__custom' ? $('#eTypeCustom').value.trim() : v;
+        }
+        function openCreate() {
+            editId = '';
+            $('#editModalTitle').textContent = 'Новый тайтл';
+            $('#editIdLabel').textContent = 'новая запись — id присвоится при сохранении';
+            ['#eTitle', '#eOrig', '#eYear', '#eType', '#ePoster', '#eCover', '#eKp', '#eImdb',
+                '#eTmdb', '#eKodikId', '#eKodikLink', '#eAniId', '#eAniAlias', '#eGenres',
+                '#eShort', '#eDesc'].forEach(s => { $(s).value = ''; });
+            setEType('Фильм');
+            $('#seasonCardBox').classList.remove('hidden');
+            $('#eSeasonCard').checked = false;
+            $('#eSeasonNum').value = '';
+            editDirty = false;
+            $('#editModalWrap').classList.remove('hidden');
+        }
+
+        async function saveEdit() {
+            const fields = {
+                title: $('#eTitle').value.trim(),
+                original_title: $('#eOrig').value.trim(),
+                year: $('#eYear').value.trim(),
+                type: getEType(),
+                poster: $('#ePoster').value.trim(),
+                cover: $('#eCover').value.trim(),
+                kinopoisk_id: $('#eKp').value.trim(),
+                imdb_id: $('#eImdb').value.trim(),
+                tmdb_id: $('#eTmdb').value.trim(),
+                kodik_id: $('#eKodikId').value.trim(),
+                kodik_link: $('#eKodikLink').value.trim(),
+                anilibria_id: $('#eAniId').value.trim(),
+                anilibria_alias: $('#eAniAlias').value.trim(),
+                genres: $('#eGenres').value.trim(),
+                short_description: $('#eShort').value.trim(),
+                description: $('#eDesc').value.trim(),
+            };
+            if (!fields.title) { toast('Название не может быть пустым', true); return; }
+            try {
+                if (editId) {
+                    await api('/api/admin/catalog/update', { method: 'POST', body: JSON.stringify({ id: editId, fields }) });
+                    closeEdit(true); toast('✔ Сохранено'); loadCatalogList();
+                } else {
+                    const seasonCard = $('#eSeasonCard').checked;
+                    const seasonNum = parseInt($('#eSeasonNum').value, 10) || 0;
+                    if (seasonCard && seasonNum > 0 && !/\(\d+\s*сезон\)\s*$/.test(fields.title)) {
+                        fields.title = fields.title + ` (${seasonNum} сезон)`;
+                    }
+                    const payload = Object.assign(fields, { resolve: true });
+                    if (seasonCard) payload.season_card = true;
+                    if (seasonCard && seasonNum > 0) payload.season = seasonNum;
+                    const r = await api('/api/admin/catalog/create', {
+                        method: 'POST', body: JSON.stringify(payload)
+                    });
+                    closeEdit(true);
+                    const srcs = r.resolved_sources ? Object.keys(r.resolved_sources).join(', ') : '';
+                    toast('✔ Создан: ' + ((r.item && r.item.title) || fields.title) +
+                        ((r.item && r.item.id) ? ' · id ' + r.item.id : '') +
+                        (srcs ? ' · источники: ' + srcs : ' · источники не найдены'));
+                    $('#catQ').value = fields.title;
+                    catLoaded = true;
+                    loadCatalogList(1);
+                }
+            } catch (e) { toast(e.message, true); }
+        }
+
+        /* ---------- Инспектор каталога ---------- */
+        async function searchCatalog() {
+            const q = $('#inspectorQ').value.trim();
+            if (!q) return;
+            $('#inspectorResults').innerHTML = '<div class="msg">Поиск...</div>';
+            try {
+                const res = await api('/api/search/global?q=' + encodeURIComponent(q));
+                if (!res || res.length === 0) { $('#inspectorResults').innerHTML = '<div class="msg">Ничего не найдено</div>'; return; }
+                $('#inspectorResults').innerHTML = res.map(item => {
+                    const poster = item.poster || item.tmdbPoster || '';
+                    const img = poster
+                        ? `<img src="/api/img?url=${encodeURIComponent(poster)}" alt="">`
+                        : '<div style="width:60px;height:90px;background:#222;border-radius:6px;flex-shrink:0"></div>';
+                    const ids = [];
+                    if (item.kinopoiskId) ids.push('KP: ' + esc(item.kinopoiskId));
+                    if (item.tmdbId) ids.push('TMDB: ' + esc(item.tmdbId));
+                    if (item.imdbId) ids.push('IMDB: ' + esc(item.imdbId));
+                    if (item.sources?.kodik?.id) ids.push('Kodik: ' + esc(item.sources.kodik.id));
+                    if (item.sources?.anilibria?.id) ids.push('Ani: ' + esc(item.sources.anilibria.id));
+                    return `
+                    <div class="inspector-card">
+                        ${img}
+                        <div class="info">
+                            <div class="title">${esc(item.title)} (${esc(item.year || '?')})</div>
+                            <div class="meta">${esc(item.type || '')} · ${esc(item.original_title || '')}</div>
+                            <div class="ids">${ids.join(' · ')}</div>
+                            <div class="actions">
+                                <button data-act="json" data-id="${esc(item.id)}">JSON</button>
+                                <button data-act="recheck" data-id="${esc(item.id)}">⟳ Источники</button>
+                                <button class="warn" data-act="del" data-id="${esc(item.id)}">Удалить</button>
+                                <a href="/t/${encodeURIComponent(item.id)}" target="_blank" rel="noopener" class="btn-link">На сайт</a>
+                            </div>
+                        </div>
+                    </div>`;
+                }).join('');
+            } catch (e) { $('#inspectorResults').innerHTML = '<div class="msg">Ошибка: ' + esc(e.message) + '</div>'; }
+        }
+        function jsonHtml(obj) {
+            const text = typeof obj === 'string' ? obj : JSON.stringify(obj, null, 2);
+            const parts = text.split(/(https?:\/\/[^\s",\\]+)/);
+            return parts.map((p, i) => i % 2
+                ? `<a href="${esc(p)}" target="_blank" rel="noopener" style="color:#f7d070">${esc(p)}</a>`
+                : esc(p)).join('');
+        }
+        function showJsonModal(obj) {
+            $('#jsonModal').innerHTML = jsonHtml(obj);
+            $('#jsonModalWrap').classList.remove('hidden');
+        }
+        async function viewJson(id) {
+            try {
+                const res = await api('/api/title/by-key?key=' + encodeURIComponent(id));
+                showJsonModal(res);
+            } catch (e) { toast(e.message, true); }
+        }
+        async function deleteById(id) {
+            if (!confirm('Удалить этот тайтл из каталога?')) return;
+            try {
+                await api('/api/admin/catalog/delete', { method: 'POST', body: JSON.stringify({ ids: [id] }) });
+                toast('Удалено');
+                if (catLoaded) loadCatalogList();
+                if (($('#inspectorQ').value || '').trim()) searchCatalog();
+            } catch (e) { toast(e.message, true); }
+        }
+
+        /* ---------- Удаление по запросу с превью ---------- */
+        async function delPreview() {
+            const m = $('#delMsg'); m.className = 'msg'; m.textContent = '';
+            const q = ($('#delQ').value || '').trim();
+            if (!q) { m.textContent = 'Введи запрос'; return; }
+            $('#delPreviewBox').classList.add('hidden');
+            m.textContent = 'Ищу…';
+            try {
+                const r = await api('/api/admin/catalog/delete', { method: 'POST', body: JSON.stringify({ query: q, dry_run: true }) });
+                m.textContent = '';
+                if (!r.count) { m.textContent = 'Ничего не найдено по этому запросу.'; return; }
+                pendingDeleteQuery = q; pendingDeleteCount = r.count;
+                const shown = r.preview || [];
+                const list = shown.map(p => `<div class="del-prev-item">· ${esc(p.title)} (${esc(p.year || '?')}) · ${esc(p.type || '')} · <span class="mono">${esc(p.id)}</span></div>`).join('');
+                const more = r.count > shown.length ? `<div class="hint">…и ещё ${r.count - shown.length}</div>` : '';
+                $('#delPreviewBox').innerHTML = `<b style="color:#fde047">Найдено: ${r.count}</b>` +
+                    (list ? `<div style="margin-top:8px">${list}${more}</div>` : '') +
+                    `<button class="warn" style="margin-top:12px" onclick="delConfirm()">🗑 Удалить ${r.count} запис.</button>`;
+                $('#delPreviewBox').classList.remove('hidden');
+            } catch (e) { m.textContent = 'Ошибка: ' + e.message; }
+        }
+        async function delConfirm() {
+            if (!pendingDeleteQuery) return;
+            if (!confirm(`Точно удалить ${pendingDeleteCount} записей? Действие необратимо.`)) return;
+            try {
+                const r = await api('/api/admin/catalog/delete', { method: 'POST', body: JSON.stringify({ query: pendingDeleteQuery }) });
+                toast('✔ Удалено: ' + r.deleted);
+                pendingDeleteQuery = ''; pendingDeleteCount = 0;
+                $('#delPreviewBox').classList.add('hidden');
+                $('#delQ').value = '';
+                if (catLoaded) loadCatalogList(1);
+            } catch (e) { toast(e.message, true); }
+        }
+
+        /* ---------- Кэш ---------- */
+        async function loadCache() {
+            let d;
+            try { d = await api('/api/admin/cache/stats'); }
+            catch (e) { const m = $('#cacheMsg'); m.textContent = 'Ошибка: ' + e.message; return; }
+            $('#cacheMsg').textContent = '';
+            const mb = (d.size_bytes / 1048576).toFixed(1);
+            const oldestDays = d.oldest_ts ? Math.floor((Date.now() / 1000 - d.oldest_ts) / 86400) : null;
+            $('#cacheTiles').innerHTML =
+                tile('Записей в кэше', d.total) +
+                tile('Размер БД', mb + ' МБ') +
+                tile('Групп ключей', (d.groups || []).length) +
+                tile('Самая старая запись', oldestDays !== null ? oldestDays + ' дн.' : '—');
+            $('#cacheGroups').innerHTML = (d.groups || []).length
+                ? d.groups.map(g => `
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding:7px 0;border-bottom:1px solid rgba(255,255,255,.05)">
+                    <span style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"><b>${esc(g.name)}</b> · <span style="color:#9a9aa4">${g.count}</span></span>
+                    <button class="warn" style="padding:4px 10px;font-size:11px;flex-shrink:0" data-act="cacheGroup" data-group="${esc(g.name)}">Очистить</button>
+                </div>`).join('')
+                : '<span style="color:#6a6a74">кэш пуст</span>';
+        }
+        async function clearCache(payload, label) {
+            try {
+                const r = await api('/api/admin/cache/clear', { method: 'POST', body: JSON.stringify(payload) });
+                toast('✔ ' + label + ': удалено ' + r.deleted);
+                loadCache();
+            } catch (e) { toast(e.message, true); }
+        }
+        function clearCacheOld() {
+            const days = parseFloat($('#cacheDays').value) || 30;
+            clearCache({ older_days: days }, 'Старше ' + days + ' дн.');
+        }
+        function clearCacheAll() {
+            if (!confirm('Удалить ВЕСЬ кэш? Данные пересоздадутся автоматически при следующих запросах, но восстановление квот Кинопоиска займёт время.')) return;
+            clearCache({ all: true }, 'Весь кэш');
+        }
+        function clearCachePrefix() {
+            const p = ($('#cachePrefix').value || '').trim();
+            if (!p) { toast('Введи подстроку', true); return; }
+            if (!confirm(`Удалить все ключи, содержащие «${p}»?`)) return;
+            clearCache({ prefix: p }, 'По подстроке «' + p + '»');
+        }
+        function clearCacheGroup(name) {
+            if (!confirm(`Удалить группу «${name}» (ключ «${name}» и «${name}:…»)?`)) return;
+            clearCache({ group: name }, 'Группа «' + name + '»');
+        }
+
+        /* ---------- Проверка источников ---------- */
+        async function checkSources() {
+            $('#srcOut').innerHTML = '<div class="msg" style="min-height:40px">Проверяю источники…</div>';
+            try {
+                const d = await api('/api/admin/sources/check');
+                const rows = Object.entries(d.results || {}).map(([k, v]) => `<tr>
+                    <td>${SRC_LABELS[k] || esc(k)}</td>
+                    <td>${v.ok ? '<span style="color:#4ade80">доступен</span>' : '<span style="color:#fb7185">недоступен</span>'}</td>
+                    <td class="mono">${v.latency_ms} мс</td>
+                    <td class="t-sub" style="max-width:none">${esc(v.note || '')}</td>
+                </tr>`).join('');
+                const q = Object.entries(d.quotas || {}).map(([k, v]) =>
+                    `<span class="idtag">${esc(k)}: ключей ${v.keys}, остаток ${v.remaining}</span>`).join(' ');
+                $('#srcOut').innerHTML = `<table class="ctable" style="min-width:480px"><thead><tr><th>Источник</th><th>Статус</th><th>Задержка</th><th>Примечание</th></tr></thead><tbody>${rows}</tbody></table>` +
+                    (q ? `<div style="margin-top:8px">${q}</div>` : '');
+            } catch (e) { $('#srcOut').innerHTML = '<div class="msg">Ошибка: ' + esc(e.message) + '</div>'; }
+        }
+
+        /* ---------- Диагностика поиска ---------- */
+        async function searchDebug() {
+            const q = ($('#dbgQ').value || '').trim();
+            if (!q) { toast('Введи запрос', true); return; }
+            $('#dbgOut').innerHTML = '<div class="msg" style="min-height:40px">Проверяю — это реальный поиск, может занять пару секунд…</div>';
+            try {
+                const d = await api('/api/admin/search/debug?q=' + encodeURIComponent(q));
+                const t = d.timings_ms || {};
+                const rows = Object.keys(DBG_LABELS).map(k => {
+                    const v = t[k];
+                    return `<tr><td style="color:#cbd5e1">${DBG_LABELS[k]}</td><td class="mono">${v !== undefined ? v + ' мс' : '—'}</td></tr>`;
+                }).join('');
+                const previews = (list) => (list || []).map(p =>
+                    `<div class="del-prev-item">· ${esc(p.title)} (${esc(p.year || '?')}) · ${esc(p.type || '')}${p.kinopoiskId ? ' · KP:' + esc(p.kinopoiskId) : ''} · [${(p.sources || []).join(', ')}]${p.id ? ' · <span class="mono">' + esc(p.id) + '</span>' : ''}</div>`).join('');
+                $('#dbgOut').innerHTML = `
+                    <div style="margin-bottom:10px"><b style="color:#f7d070">${esc(d.path)}</b></div>
+                    <table class="ctable" style="min-width:360px"><tbody>
+                        <tr><td>Нормализованный запрос</td><td class="mono">${esc(d.normalized)}</td></tr>
+                        <tr><td>Кинопоиск из кэша</td><td>${d.kp_from_cache ? 'да — запрос бесплатный' : 'нет — был внешний запрос'}</td></tr>
+                        <tr><td>Найдено в каталоге</td><td>${d.counts?.local ?? 0}</td></tr>
+                        <tr><td>Собрано из источников</td><td>${d.counts?.from_sources ?? 0}</td></tr>
+                    </tbody></table>
+                    <table class="ctable" style="min-width:360px;margin-top:10px"><thead><tr><th>Этап</th><th>Время</th></tr></thead><tbody>${rows}</tbody></table>
+                    ${(d.final_preview || []).length ? `<div style="margin-top:12px"><b>Итог (первые 10):</b>${previews(d.final_preview)}</div>` : ''}
+                `;
+            } catch (e) { $('#dbgOut').innerHTML = '<div class="msg">Ошибка: ' + esc(e.message) + '</div>'; }
+        }
+
+        /* ---------- API Playground ---------- */
+        let uniLast = null;
+        const KODIK_TYPES = {
+            'movie': 'Фильм', 'foreign-movie': 'Фильм', 'russian-movie': 'Фильм',
+            'multi-part-film': 'Киноцикл',
+            'serial': 'Сериал', 'foreign-serial': 'Сериал', 'russian-serial': 'Сериал',
+            'documentary-serial': 'Док. сериал', 'cartoon-serial': 'Мультсериал',
+            'cartoon': 'Мультфильм', 'soviet-cartoon': 'Мультфильм',
+            'foreign-cartoon': 'Мультфильм', 'russian-cartoon': 'Мультфильм',
+            'anime': 'Аниме', 'anime-serial': 'Аниме'
+        };
+        async function copyText(txt, okMsg) {
+            if (!txt) { toast('Пусто — нечего копировать', true); return; }
+            try { await navigator.clipboard.writeText(txt); toast(okMsg || 'Скопировано'); }
+            catch (e) { toast('Не удалось скопировать', true); }
+        }
+        document.addEventListener('click', e => {
+            const c = e.target.closest('[data-copy]');
+            if (c && c.dataset.copy) copyText(c.dataset.copy, c.dataset.okmsg || 'Скопировано');
+        });
+        function uniTagHtml(tags) {
+            return (tags || []).map(x => typeof x === 'string'
+                ? `<span class="idtag">${esc(x)}</span>`
+                : `<span class="idtag" data-copy="${esc(x.v)}" title="клик — копировать" style="cursor:copy">${esc(x.l)}</span>`
+            ).join('');
+        }
+
+        function uniCard(it, i) {
+            const src = uniLast.source;
+            let t = '', orig = '', y = '', tp = '', poster = '', desc = '';
+            const tags = [], acts = [];
+            if (src === 'kodik') {
+                const md = it.material_data || {};
+                t = it.title || ''; orig = it.title_orig || '';
+                y = it.year ? String(it.year) : '';
+                tp = KODIK_TYPES[it.type] || it.type || '';
+                poster = md.poster_url || (it.screenshots || [])[0] || '';
+                desc = md.description || '';
+                if (it.translation && it.translation.title) tags.push('озвучка: ' + it.translation.title);
+                if (Array.isArray(it.seasons) && it.seasons.length) tags.push('сезоны: ' + it.seasons.join(', '));
+                else if (it.last_season) tags.push('до сезона ' + it.last_season);
+                if (it.episodes_count) tags.push('эпизодов: ' + it.episodes_count);
+                if (md.kinopoisk_rating) tags.push({ l: 'КП ' + md.kinopoisk_rating, v: String(md.kinopoisk_rating) });
+                if (md.imdb_rating) tags.push({ l: 'IMDb ' + md.imdb_rating, v: String(md.imdb_rating) });
+                if (it.kinopoisk_id) tags.push({ l: 'KP ' + it.kinopoisk_id, v: String(it.kinopoisk_id) });
+                if (it.imdb_id) tags.push({ l: 'IMDB ' + it.imdb_id, v: it.imdb_id });
+                if (it.shikimori_id) tags.push({ l: 'shiki ' + it.shikimori_id, v: String(it.shikimori_id) });
+                if (it.id) tags.push({ l: 'kodik ' + it.id, v: String(it.id) });
+                if (it.link) acts.push(`<a class="btn-link" href="${esc(it.link)}" target="_blank" rel="noopener">↗ Открыть</a>`);
+                if (it.link) acts.push(`<button data-copy="${esc(it.link)}" data-okmsg="Ссылка Kodik скопирована">📋 Ссылка</button>`);
+                acts.push(`<button onclick="uniEmbed(${i})">▶ Embed</button>`);
+            } else if (src === 'anilibria') {
+                const name = it.name || {}, p = it.poster || {};
+                t = name.main || name.english || name.alternative || '';
+                orig = name.english || '';
+                y = it.year ? String(it.year) : '';
+                tp = (it.type && (it.type.description || it.type.string)) || 'Аниме';
+                poster = p.preview || p.src || '';
+                desc = it.description || '';
+                const gs = (it.genres || []).map(g => g && g.name).filter(Boolean).join(', ');
+                if (gs) tags.push(gs.length > 70 ? gs.slice(0, 70) + '…' : gs);
+                if (it.alias) tags.push({ l: 'alias ' + it.alias, v: it.alias });
+                if (it.id != null) tags.push({ l: 'id ' + it.id, v: String(it.id) });
+            } else if (src === 'tmdb') {
+                t = it.title || it.name || '';
+                orig = it.original_title || it.original_name || '';
+                y = (it.release_date || it.first_air_date || '').slice(0, 4);
+                tp = it.media_type === 'tv' ? 'Сериал' : (it.media_type === 'person' ? 'Персона' : 'Фильм');
+                poster = it.poster_path ? 'https://image.tmdb.org/t/p/w185' + it.poster_path
+                    : (it.profile_path ? 'https://image.tmdb.org/t/p/w185' + it.profile_path : '');
+                desc = it.overview || '';
+                if (it.vote_average) tags.push({ l: '★ ' + it.vote_average, v: String(it.vote_average) });
+                if (it.id) tags.push({ l: (it.media_type === 'tv' ? 'tv ' : 'movie ') + it.id, v: String(it.id) });
+            } else if (src === 'tmdb_id') {
+                const d = it.details || {}, ex = it.external_ids || {};
+                t = d.title || d.name || '';
+                orig = d.original_title || d.original_name || '';
+                y = (d.release_date || d.first_air_date || '').slice(0, 4);
+                tp = it.media_type === 'tv' ? 'Сериал' : 'Фильм';
+                poster = d.poster_path ? 'https://image.tmdb.org/t/p/w185' + d.poster_path : '';
+                desc = d.overview || '';
+                if (d.vote_average) tags.push({ l: '★ ' + d.vote_average, v: String(d.vote_average) });
+                if (d.id) tags.push({ l: (it.media_type === 'tv' ? 'tv ' : 'movie ') + d.id, v: String(d.id) });
+                if (ex.imdb_id) tags.push({ l: 'IMDB ' + ex.imdb_id, v: ex.imdb_id });
+                if (ex.kinopoisk_id) tags.push({ l: 'KP ' + ex.kinopoisk_id, v: String(ex.kinopoisk_id) });
+            } else if (src === 'kp') {
+                t = it.title || '';
+                orig = it.original_title || it.originalTitle || '';
+                y = it.year ? String(it.year) : '';
+                tp = it.type || '';
+                poster = it.poster || '';
+                desc = it.description || '';
+                if (it.rating_kp) tags.push({ l: 'КП ' + it.rating_kp, v: String(it.rating_kp) });
+                if (it.rating_imdb) tags.push({ l: 'IMDb ' + it.rating_imdb, v: String(it.rating_imdb) });
+                if (it.kinopoiskId) tags.push({ l: 'KP ' + it.kinopoiskId, v: String(it.kinopoiskId) });
+                if (it.imdbId) tags.push({ l: 'IMDB ' + it.imdbId, v: it.imdbId });
+                const gs = (it.genres || []).map(g => (g && g.name) || g).filter(Boolean).join(', ');
+                if (gs) tags.push(gs.length > 70 ? gs.slice(0, 70) + '…' : gs);
+            } else if (src === 'persons') {
+                t = it.nameRu || it.nameEn || '';
+                orig = it.nameEn || '';
+                tp = it.profession || '';
+                poster = it.posterUrl || '';
+                if (it.staffId || it.kinopoiskId) tags.push({ l: 'staff ' + (it.staffId || it.kinopoiskId), v: String(it.staffId || it.kinopoiskId) });
+            }
+            if (src !== 'persons') acts.push(`<button class="primary" style="padding:4px 10px;font-size:11px" onclick="uniToCatalog(${i})">→ В каталог</button>`);
+            acts.push(`<button onclick="uniJsonItem(${i})">JSON</button>`);
+            if (poster && !poster.startsWith('http')) poster = 'https://aniliberty.top' + poster;
+            const img = poster ? `<img src="/api/img?url=${encodeURIComponent(poster)}" alt="" onerror="this.style.visibility='hidden'">` : '';
+            return `<div class="inspector-card">
+                ${img}
+                <div class="info">
+                    <div class="title">#${i + 1} ${esc(t || '(без названия)')}${y ? ' <span style="color:#9a9aa4">(' + esc(y) + ')</span>' : ''}</div>
+                    <div class="meta">${esc(tp)}${orig && orig !== t ? ' · ' + esc(orig) : ''}</div>
+                    ${tags.length ? `<div class="ids" style="margin-top:4px">${uniTagHtml(tags)}</div>` : ''}
+                    ${desc ? `<div style="font-size:11px;color:#8b8b95;line-height:1.45;margin-top:5px;max-height:50px;overflow:hidden">${esc(desc.slice(0, 260))}${desc.length > 260 ? '…' : ''}</div>` : ''}
+                    <div class="actions">${acts.join('')}</div>
+                </div>
+            </div>`;
+        }
+
+        async function uniSearch() {
+            const q = ($('#uniQ').value || '').trim();
+            if (!q) { toast('Введи запрос', true); return; }
+            const src = $('#uniSrc').value;
+            const box = $('#uniOut');
+            box.innerHTML = '<div class="msg" style="min-height:40px">Запрашиваю источник (реальный запрос)…</div>';
+            try {
+                const d = await api('/api/admin/api-test?source=' + encodeURIComponent(src) + '&q=' + encodeURIComponent(q));
+                uniLast = d;
+                const items = d.items || [];
+                box.innerHTML =
+                    `<div style="margin-bottom:10px;font-size:13px;color:#cbd5e1">Найдено: <b>${d.count ?? items.length}</b>${d.total_results != null ? ' (всего у TMDB: ' + esc(d.total_results) + ')' : ''} · <button style="padding:4px 10px;font-size:11px" onclick="uniJsonAll()">Показать весь ответ</button></div>` +
+                    (items.length
+                        ? `<div class="inspector-grid">${items.slice(0, 30).map(uniCard).join('')}</div>${items.length > 30 ? '<p class="hint">…показаны первые 30 из ' + items.length + '</p>' : ''}`
+                        : '<p class="hint">источник ничего не вернул</p>');
+            } catch (e) {
+                box.innerHTML = '<div class="msg">Ошибка: ' + esc(e.message) + '</div>';
+            }
+        }
+        function uniJsonItem(i) {
+            const it = (uniLast && uniLast.items || [])[i];
+            if (it === undefined) return;
+            showJsonModal(it);
+        }
+        function uniJsonAll() {
+            if (!uniLast) return;
+            showJsonModal(uniLast);
+        }
+        async function uniEmbed(i) {
+            const it = (uniLast && uniLast.items || [])[i];
+            if (!it || !it.id) { toast('У карточки нет kodik id', true); return; }
+            toast('Запрашиваю embed-ссылку…');
+            try {
+                const r = await api('/api/kodik/embed?id=' + encodeURIComponent(it.id) + '&id_type=kodik');
+                if (r && r.link) copyText(r.link, '✔ Embed-ссылка скопирована');
+                showJsonModal(r);
+            } catch (e) { toast(e.message, true); }
+        }
+        function uniToCatalog(i) {
+            const it = (uniLast && uniLast.items || [])[i];
+            if (!it) return;
+            const src = uniLast.source;
+            const set = (id, v) => { if (v !== undefined && v !== null && v !== '') $(id).value = String(v); };
+            openCreate();
+            if (src === 'kodik') {
+                const md = it.material_data || {};
+                set('#eTitle', it.title); set('#eOrig', it.title_orig); set('#eYear', it.year);
+                setEType(KODIK_TYPES[it.type] || 'Фильм');
+                set('#eKp', it.kinopoisk_id); set('#eImdb', it.imdb_id);
+                set('#eKodikId', it.id); set('#eKodikLink', it.link);
+                const seasonsArr = Array.isArray(it.seasons) ? it.seasons : null;
+                const singleSeason = (seasonsArr && seasonsArr.length === 1) ? seasonsArr[0] : null;
+                if (singleSeason > 1 || (!seasonsArr && it.last_season > 1)) {
+                    $('#seasonCardBox').classList.remove('hidden');
+                    $('#eSeasonCard').checked = true;
+                    $('#eSeasonNum').value = singleSeason || it.last_season;
+                    seasonSuffixUpdate();
+                }
+                set('#ePoster', md.poster_url || (it.screenshots || [])[0]);
+                set('#eDesc', md.description);
+                const g = md.genres || md.all_genres || [];
+                if (g.length) set('#eGenres', g.map(x => (x && x.name) || x).join(', '));
+            } else if (src === 'anilibria') {
+                const name = it.name || {}, p = it.poster || {};
+                let poster = p.preview || p.src || '';
+                if (poster && !poster.startsWith('http')) poster = 'https://aniliberty.top' + poster;
+                set('#eTitle', name.main || name.english);
+                set('#eOrig', name.english || name.alternative);
+                set('#eYear', it.year);
+                setEType('Аниме');
+                set('#eAniId', it.id); set('#eAniAlias', it.alias);
+                set('#ePoster', poster); set('#eDesc', it.description);
+                const g = (it.genres || []).map(x => x && x.name).filter(Boolean);
+                if (g.length) set('#eGenres', g.join(', '));
+            } else if (src === 'tmdb') {
+                set('#eTitle', it.title || it.name);
+                set('#eOrig', it.original_title || it.original_name);
+                set('#eYear', (it.release_date || it.first_air_date || '').slice(0, 4));
+                setEType(it.media_type === 'tv' ? 'Сериал' : 'Фильм');
+                set('#eTmdb', it.id);
+                if (it.poster_path) set('#ePoster', 'https://image.tmdb.org/t/p/w500' + it.poster_path);
+                set('#eDesc', it.overview);
+            } else if (src === 'tmdb_id') {
+                const d = it.details || {}, ex = it.external_ids || {};
+                set('#eTitle', d.title || d.name);
+                set('#eOrig', d.original_title || d.original_name);
+                set('#eYear', (d.release_date || d.first_air_date || '').slice(0, 4));
+                setEType(it.media_type === 'tv' ? 'Сериал' : 'Фильм');
+                set('#eTmdb', d.id);
+                set('#eImdb', ex.imdb_id);
+                set('#eKp', ex.kinopoisk_id);
+                if (d.poster_path) set('#ePoster', 'https://image.tmdb.org/t/p/w500' + d.poster_path);
+                set('#eDesc', d.overview);
+            } else if (src === 'kp') {
+                set('#eTitle', it.title);
+                set('#eOrig', it.original_title || it.originalTitle);
+                set('#eYear', it.year);
+                setEType(it.type || 'Фильм');
+                set('#eKp', it.kinopoiskId);
+                set('#eImdb', it.imdbId);
+                set('#ePoster', it.poster);
+                set('#eDesc', it.description);
+                const g = it.genres || [];
+                if (g.length) set('#eGenres', g.map(x => (x && x.name) || x).join(', '));
+            } else { toast('Из этого источника перенести нельзя', true); return; }
+            if ($('#eSeasonCard')?.checked) {
+                toast('Заполнено, включён режим сезонной карточки — проверь номер сезона и «Сохранить»');
+            } else {
+                toast('Форма создания заполнена — проверь поля и нажми «Сохранить»');
+            }
+        }
+        async function kpResolve() {
+            const t = $('#kpTitle').value, y = $('#kpYear').value;
+            if (!t) return; $('#kpOut').textContent = 'Загрузка...';
+            try {
+                const r = await api(`/api/kinopoisk/resolve?title=${encodeURIComponent(t)}&year=${encodeURIComponent(y)}`);
+                    $('#kpOut').innerHTML = jsonHtml(r);
+                if (r.kinopoiskId) $('#kpId').value = r.kinopoiskId;
+            } catch (e) { $('#kpOut').textContent = 'Ошибка: ' + e.message; }
+        }
+        async function kpDetails() {
+            const id = $('#kpId').value; if (!id) return; $('#kpOut').textContent = 'Загрузка...';
+            try { const r = await api(`/api/kinopoisk/details/${encodeURIComponent(id)}`);  $('#kpOut').innerHTML = jsonHtml(r); }
+            catch (e) { $('#kpOut').textContent = 'Ошибка: ' + e.message; }
+        }
+        async function aniFetch() {
+            const id = $('#aniId').value; if (!id) return; $('#aniOut').textContent = 'Загрузка...';
+            try { const r = await api(`/api/anilibria/release/${encodeURIComponent(id)}`); $('#aniOut').innerHTML = jsonHtml(r); }
+            catch (e) { $('#aniOut').textContent = 'Ошибка: ' + e.message; }
+        }
+        async function kodEmbed() {
+            const id = $('#kodId').value, type = $('#kodType').value; if (!id) return; $('#kodOut').textContent = 'Загрузка...';
+            try { const r = await api(`/api/kodik/embed?id=${encodeURIComponent(id)}&id_type=${encodeURIComponent(type)}`); $('#kodOut').innerHTML = jsonHtml(r); }
+            catch (e) { $('#kodOut').textContent = 'Ошибка: ' + e.message; }
+        }
+
+        /* ---------- Ключи ---------- */
+        function maskedList(arr) { return (arr || []).map(x => x.masked).join(', ') || 'пока пусто' }
+        function hint(el, arr, label) { const n = $(el); if (n) n.textContent = label + ': ' + maskedList(arr) }
+        async function loadKeys() {
+            let d; try { d = await api('/api/admin/keys') } catch (e) { return }
+            const ku = d.kinopoisk_unofficial, pk = d.poiskkino;
+            hint('#kSiteHint', ku.site, 'Сейчас'); hint('#kBldHint', ku.builder, 'Сейчас');
+            hint('#pSiteHint', pk.site, 'Сейчас'); hint('#pBldHint', pk.builder, 'Сейчас');
+            $('#tmdbIn').placeholder = d.tmdb_masked ? ('сейчас: ' + d.tmdb_masked) : 'не задан';
+        }
+        async function loadKeysStatus() {
+            let d; try { d = await api('/api/admin/keys/status'); } catch (e) { return; }
+            const groups = [['api1', 'site', 'API1 · Сайт'], ['api1', 'builder', 'API1 · Сборщик'],
+            ['api2', 'site', 'API2 · Сайт'], ['api2', 'builder', 'API2 · Сборщик']];
+            const html = [];
+            for (const [a, p, label] of groups) {
+                const g = d[a]?.[p];
+                if (!g || !g.configured || !(g.keys || []).length) {
+                    html.push(`<div class="group-h">${label}</div><p class="hint" style="margin:0">нет ключей</p>`);
+                    continue;
+                }
+                const rows = g.keys.map(k => {
+                    const pct = k.limit ? Math.min(100, (k.used / k.limit) * 100) : 0;
+                    const cls = k.exhausted ? 'danger' : (pct > 70 ? 'warn' : '');
+                    const st = k.exhausted ? '<span style="color:#fb7185">исчерпан</span>' : '<span style="color:#4ade80">активен</span>';
+                    return `<tr>
+                        <td>#${k.index + 1}</td>
+                        <td class="mono">${esc(k.masked)}</td>
+                        <td><div class="quota-track" style="width:90px"><div class="quota-fill ${cls}" style="width:${pct}%"></div></div></td>
+                        <td class="mono">${k.used} / ${k.limit}</td>
+                        <td>${st}</td>
+                        <td class="t-actions">
+                            <button data-act="keyTest" data-api="${a}" data-pool="${p}" data-idx="${k.index}">Тест</button>
+                            <button data-act="keyReset" data-api="${a}" data-pool="${p}" data-idx="${k.index}">Сброс дня</button>
+                            <button class="warn" data-act="keyRemove" data-api="${a}" data-pool="${p}" data-idx="${k.index}" data-masked="${esc(k.masked)}">✕</button>
+                        </td>
+                    </tr>`;
+                }).join('');
+                html.push(`<div class="group-h">${label}</div>
+                    <table class="ctable" style="min-width:560px">
+                        <thead><tr><th>#</th><th>Ключ</th><th>Расход</th><th>Сегодня</th><th>Статус</th><th>Действия</th></tr></thead>
+                        <tbody>${rows}</tbody></table>`);
+            }
+            $('#keysTables').innerHTML = html.join('');
+        }
+
+        async function testAllKeys() {
+            if (!confirm('Протестировать ВСЕ ключи? Каждый тест — 1 реальный запрос, он учтётся в дневном счётчике ключа.')) return;
+            let n = 0;
+            try {
+                const d = await api('/api/admin/keys/status');
+                for (const a of ['api1', 'api2']) {
+                    for (const p of ['site', 'builder']) {
+                        const keys = ((d[a] || {})[p] || {}).keys || [];
+                        for (let i = 0; i < keys.length; i++) {
+                            n++;
+                            try { await api('/api/admin/keys/test', { method: 'POST', body: JSON.stringify({ api: a, pool: p, index: i }) }); }
+                            catch (e) { }
+                            await new Promise(r => setTimeout(r, 300));
+                        }
+                    }
+                }
+                toast(`✔ Проверено ключей: ${n}`);
+                loadKeysStatus();
+            } catch (e) { toast(e.message, true); }
+        }
+        async function resetAllKeysDays() {
+            if (!confirm('Сбросить дневные счётчики ВСЕХ ключей? Реальные квоты Кинопоиска это НЕ возвращает — только локальные счётчики. Используй, если они сбились.')) return;
+            try { const r = await api('/api/admin/keys/reset-day-all', { method: 'POST', body: '{}' }); toast(`✔ Сброшено счётчиков: ${r.reset}`); loadKeysStatus(); }
+            catch (e) { toast(e.message, true); }
+        }
+
+        async function keyTest(a, p, i) {
+            toast(`Проверяю ключ #${i + 1}…`);
+            try {
+                const r = await api('/api/admin/keys/test', { method: 'POST', body: JSON.stringify({ api: a, pool: p, index: i }) });
+                toast(`${r.ok ? '✔' : '✘'} ${a}/${p} #${i + 1}: ${r.message} (HTTP ${r.status}, ${r.latency_ms} мс)`, !r.ok);
+                loadKeysStatus();
+            } catch (e) { toast(e.message, true); }
+        }
+        async function keyReset(a, p, i) {
+            if (!confirm(`Сбросить дневной счётчик ключа #${i + 1} (${a}/${p})?`)) return;
+            try {
+                await api('/api/admin/keys/reset-day', { method: 'POST', body: JSON.stringify({ api: a, pool: p, index: i }) });
+                toast('✔ Счётчик сброшен'); loadKeysStatus();
+            } catch (e) { toast(e.message, true); }
+        }
+        async function keyRemove(a, p, i, masked) {
+            if (!confirm(`Удалить ключ #${i + 1} (${masked}) из пула ${a}/${p}?`)) return;
+            try {
+                const r = await api('/api/admin/keys/remove', { method: 'POST', body: JSON.stringify({ api: a, pool: p, index: i }) });
+                toast(`✔ Удалён ${r.removed}, в пуле осталось ${r.left}`);
+                loadKeysStatus(); loadKeys();
+            } catch (e) { toast(e.message, true); }
+        }
+        async function loadKeysHistory() {
+            let d; try { d = await api('/api/admin/keys/history?days=14'); } catch (e) { return; }
+            const agg = {}; const days = new Set();
+            Object.entries(d.history || {}).forEach(([name, rows]) => {
+                const m = name.match(/^(api[12]):(site|builder):/);
+                if (!m) return;
+                const g = `${m[1]} · ${m[2] === 'site' ? 'Сайт' : 'Сборщик'}`;
+                agg[g] = agg[g] || {};
+                (rows || []).forEach(r => {
+                    days.add(r.day);
+                    agg[g][r.day] = (agg[g][r.day] || 0) + (r.count || 0);
+                });
+            });
+            const sorted = [...days].sort().reverse();
+            if (!sorted.length) {
+                $('#keysChart').innerHTML = '';
+                $('#keysHistory').innerHTML = '<span style="color:#6a6a74">истории пока нет — она начнёт накапливаться со следующего дня</span>';
+                return;
+            }
+            renderKeysChart(agg, sorted);
+            const groups = Object.keys(agg);
+            const head = `<tr><th>Дата</th>${groups.map(g => `<th>${esc(g)}</th>`).join('')}</tr>`;
+            const body = sorted.map(day =>
+                `<tr><td class="mono">${esc(day)}</td>${groups.map(g => `<td>${agg[g][day] ?? 0}</td>`).join('')}</tr>`).join('');
+            $('#keysHistory').innerHTML = `<table class="ctable" style="min-width:500px"><thead>${head}</thead><tbody>${body}</tbody></table>`;
+        }
+
+        function renderKeysChart(agg, daysSorted) {
+            const groups = Object.keys(agg);
+            if (!groups.length) { $('#keysChart').innerHTML = ''; return; }
+            const days = daysSorted.slice().reverse();
+            const W = 760, H = 220;
+            const PL = 52, PR = 12, PT = 14, PB = 34;
+            const chartW = W - PL - PR, chartH = H - PT - PB;
+            const maxVal = Math.max(1, ...groups.flatMap(g => days.map(d => agg[g][d] || 0)));
+            const colors = ['#4ade80', '#fb7185', '#f7d070', '#2dd4bf'];
+
+            let svg = `<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;font-family:system-ui">`;
+            // сетка
+            for (let i = 0; i <= 4; i++) {
+                const y = PT + chartH * (1 - i / 4);
+                svg += `<line x1="${PL}" y1="${y}" x2="${W - PR}" y2="${y}" stroke="rgba(255,255,255,.06)"/>`;
+                svg += `<text x="${PL - 6}" y="${y + 4}" text-anchor="end" font-size="10" fill="#6a6a74">${Math.round(maxVal * i / 4)}</text>`;
+            }
+            // даты
+            const step = Math.ceil(days.length / 10);
+            days.forEach((d, i) => {
+                if (i % step === 0) {
+                    const x = PL + (days.length > 1 ? i / (days.length - 1) : 0.5) * chartW;
+                    svg += `<text x="${x}" y="${H - PB + 18}" text-anchor="middle" font-size="9" fill="#6a6a74">${d.slice(5)}</text>`;
+                }
+            });
+            // линии
+            groups.forEach((g, gi) => {
+                const pts = days.map((d, i) => {
+                    const val = agg[g][d] || 0;
+                    const x = PL + (days.length > 1 ? i / (days.length - 1) : 0.5) * chartW;
+                    const y = PT + chartH - (val / maxVal) * chartH;
+                    return `${x.toFixed(1)},${y.toFixed(1)}`;
+                }).join(' ');
+                svg += `<polyline points="${pts}" fill="none" stroke="${colors[gi % colors.length]}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>`;
+                // точки
+                days.forEach((d, i) => {
+                    const val = agg[g][d] || 0;
+                    if (!val) return;
+                    const x = PL + (days.length > 1 ? i / (days.length - 1) : 0.5) * chartW;
+                    const y = PT + chartH - (val / maxVal) * chartH;
+                    svg += `<circle cx="${x}" cy="${y}" r="3" fill="${colors[gi % colors.length]}"><title>${g} · ${d}: ${val}</title></circle>`;
+                });
+            });
+            // легенда
+            groups.forEach((g, gi) => {
+                svg += `<rect x="${PL + gi * 140}" y="${H - 12}" width="10" height="3" fill="${colors[gi % colors.length]}" rx="1"/>`;
+                svg += `<text x="${PL + gi * 140 + 14}" y="${H - 8}" font-size="10" fill="#9a9aa4">${esc(g)}</text>`;
+            });
+            svg += '</svg>';
+            $('#keysChart').innerHTML = svg;
+        }
+        function linesOf(id) { return $(id).value.split('\n').map(x => x.trim()).filter(Boolean) }
+        async function saveKeys() {
+            const m = $('#keysMsg'); m.className = 'msg'; m.textContent = '';
+            try {
+                const r = await api('/api/admin/keys/save', {
+                    method: 'POST', body: JSON.stringify({
+                        kinopoisk_unofficial: { site: linesOf('#kSite'), builder: linesOf('#kBld') },
+                        poiskkino: { site: linesOf('#pSite'), builder: linesOf('#pBld') },
+                        tmdb: $('#tmdbIn').value.trim()
+                    })
+                });
+                ['#kSite', '#kBld', '#pSite', '#pBld', '#tmdbIn'].forEach(s => $(s).value = '');
+                m.classList.add('okmsg');
+                m.textContent = `✔ Добавлено ключей: ${r.added ?? 0}. Конфиг применён на лету.`;
+                loadKeys(); loadKeysStatus(); refresh();
+            } catch (err) { m.textContent = err.message }
+        }
+
+        /* ---------- Пользователи ---------- */
+        async function loadUsers() {
+            let d; try { d = await api('/api/admin/access/data'); } catch (e) { return; }
+            const users = d.users || [];
+            $('#usersList').innerHTML = users.length ? users.map(u => {
+                const st = u.banned
+                    ? `<span style="color:#fb7185">заблокирован${u.ban_reason ? ' · ' + esc(u.ban_reason) : ''}</span>`
+                    : (u.code_status === 'ok' ? '<span style="color:#4ade80">доступ есть</span>'
+                        : u.code_status === 'revoked' ? '<span style="color:#fb7185">код отозван</span>'
+                            : '<span style="color:#9a9aa4">политика выкл</span>');
+                const s = u.stats || {};
+                const stats = `⭐ ${s.favorites ?? 0} · ▶ ${s.watching ?? 0} · ⏳ ${s.planned ?? 0} · ✔ ${s.watched ?? 0} · 🕘 ${s.history ?? 0}`;
+                return `<div style="margin-bottom:14px;padding-bottom:14px;border-bottom:1px solid rgba(255,255,255,.06)">
+                        <b>${esc(u.username)}</b> · ${st}<br>
+                        <span class="mono">вход: ${fmtTime(u.last_login)}${u.last_ip ? ' · IP ' + esc(u.last_ip) : ''} · рег: ${fmtTime(u.created_at)}</span><br>
+                        <span class="mono">${stats}</span><br>
+                        <div class="t-actions" style="margin-top:8px">
+                            <button data-act="newCode" data-name="${esc(u.username)}">Новый код</button>
+                            <button data-act="resetPw" data-name="${esc(u.username)}">Сбросить пароль</button>
+                            <button data-act="logoutAll" data-name="${esc(u.username)}">Завершить сессии</button>
+                            <button class="warn" data-act="${u.banned ? 'unban' : 'ban'}" data-name="${esc(u.username)}">${u.banned ? 'Разбанить' : 'Забанить'}</button>
+                            <button data-act="exportUser" data-name="${esc(u.username)}">Экспорт JSON</button>
+                            <button class="warn" data-act="clearHist" data-name="${esc(u.username)}">Очистить историю</button>
+                            <button class="warn" data-act="clearLib" data-name="${esc(u.username)}">Очистить библиотеку</button>
+                            <button class="warn" data-act="delUser" data-name="${esc(u.username)}">🗑 Удалить</button>
+                        </div>
+                    </div>`;
+            }).join('') : '<span style="color:#6a6a74">пользователей ещё нет</span>';
+        }
+        async function userActionPost(path, okMsg) {
+            try { await api(path, { method: 'POST', body: '{}' }); toast(okMsg); loadUsers(); }
+            catch (e) { toast(e.message, true); }
+        }
+        function userLogoutAll(name) {
+            if (!confirm(`Завершить все сессии «${name}»?`)) return;
+            userActionPost(`/api/admin/users/${encodeURIComponent(name)}/logout-all`, '✔ Сессии завершены');
+        }
+        function userBan(name) {
+            const reason = prompt(`Заблокировать «${name}». Причина (можно пусто):`, '');
+            if (reason === null) return;
+            api(`/api/admin/users/${encodeURIComponent(name)}/ban`, { method: 'POST', body: JSON.stringify({ reason }) })
+                .then(() => { toast('✔ Заблокирован'); loadUsers(); })
+                .catch(e => toast(e.message, true));
+        }
+        function userUnban(name) {
+            if (!confirm(`Разблокировать «${name}»?`)) return;
+            userActionPost(`/api/admin/users/${encodeURIComponent(name)}/unban`, '✔ Разблокирован');
+        }
+        async function userDelete(name) {
+            if (!confirm(`УДАЛИТЬ пользователя «${name}» с библиотекой, историей и прогрессом? Его коды будут освобождены. Действие необратимо.`)) return;
+            try {
+                const r = await api(`/api/admin/users/${encodeURIComponent(name)}`, { method: 'DELETE' });
+                toast(`✔ Удалён, освобождено кодов: ${r.freed_codes}`);
+                loadUsers();
+            } catch (e) { toast(e.message, true); }
+        }
+        function userExport(name) { window.open(`/api/admin/users/${encodeURIComponent(name)}/export`, '_blank'); }
+        function userClearHist(name) {
+            if (!confirm(`Очистить историю просмотров «${name}»?`)) return;
+            userActionPost(`/api/admin/users/${encodeURIComponent(name)}/clear-history`, '✔ История очищена');
+        }
+        function userClearLib(name) {
+            if (!confirm(`Очистить библиотеку «${name}» (избранное, смотрю, буду смотреть, просмотрено и прогресс)? Если браузер пользователя хранит локальную копию, данные могут вернуться при следующей синхронизации.`)) return;
+            userActionPost(`/api/admin/users/${encodeURIComponent(name)}/clear-library`, '✔ Библиотека очищена');
+        }
+
+        /* ---------- Люди ---------- */
+        let peoplePage = 1, peoplePageSize = 50, peopleTotal = 0;
+        let personEditId = '', personOrig = null;
+        async function loadPeopleStats() {
+            try { const s = await api('/api/admin/people/stats');
+                $('#peopleTiles').innerHTML = tile('Людей в БД', s.people) +
+                    tile('Связей человек→тайтл', s.links) +
+                    tile('Тайтлов с составом', s.titles_with_staff) +
+                    tile('С постером', s.with_poster);
+            } catch (e) { }
+        }
+        async function loadPeople(page) {
+            if (page) peoplePage = Math.max(1, page);
+            peoplePageSize = parseInt($('#peoplePageSize').value, 10) || 50;
+            const q = ($('#peopleQ').value || '').trim();
+            $('#peopleTableWrap').innerHTML = '<div class="msg">Загрузка…</div>';
+            try {
+                const d = await api('/api/admin/people?q=' + encodeURIComponent(q) + '&page=' + peoplePage + '&page_size=' + peoplePageSize);
+                peopleTotal = d.total; renderPeople(d);
+            } catch (e) { $('#peopleTableWrap').innerHTML = '<div class="msg">Ошибка: ' + esc(e.message) + '</div>'; }
+        }
+        function renderPeople(d) {
+            const items = d.items || [];
+            if (!items.length) { $('#peopleTableWrap').innerHTML = '<div class="msg">Никого не найдено.</div>'; }
+            else {
+                $('#peopleTableWrap').innerHTML = `<table class="ctable"><thead><tr><th></th><th>Имя</th><th>Профессия</th><th>Рождение</th><th>Тайтлов</th><th>Действия</th></tr></thead><tbody>` +
+                    items.map(p => {
+                        const img = p.posterUrl
+                            ? `<img class="t-poster" src="/api/img?url=${encodeURIComponent(p.posterUrl)}" alt="" onerror="this.remove()">`
+                            : '<div class="t-poster"></div>';
+                        return `<tr><td>${img}</td>
+                            <td><div class="t-title">${esc(p.nameRu || p.nameEn || '—')}</div><div class="t-sub">${esc(p.nameEn || '')}</div></td>
+                            <td>${esc(p.profession || '—')}</td><td>${esc(p.birthDate || '—')}</td><td>${p.titles}</td>
+                            <td class="t-actions">
+                                <button data-act="editPerson" data-id="${esc(p.staffId)}">✎</button>
+                                <a href="/actor/${esc(p.staffId)}" target="_blank" rel="noopener" class="btn-link">↗</a>
+                                <button class="warn" data-act="delPerson" data-id="${esc(p.staffId)}">🗑</button>
+                            </td></tr>`;
+                    }).join('') + '</tbody></table>';
+            }
+            const pages = Math.max(1, Math.ceil(peopleTotal / peoplePageSize));
+            $('#peoplePageInfo').textContent = `стр. ${peoplePage} из ${pages} · всего: ${peopleTotal}`;
+            $('#peoplePrev').disabled = peoplePage <= 1;
+            $('#peopleNext').disabled = peoplePage >= pages;
+        }
+        function peopleGo(d) { if (peoplePage + d >= 1) loadPeople(peoplePage + d); }
+        async function delPerson(id) {
+            if (!confirm('Удалить человека из БД? Он исчезнет и из составов тайтлов, пока состав не пересоберётся с Кинопоиска.')) return;
+            try { await api('/api/admin/people/' + encodeURIComponent(id), { method: 'DELETE' }); toast('✔ Удалён'); loadPeople(); loadPeopleStats(); }
+            catch (e) { toast(e.message, true); }
+        }
+        async function openPerson(id) {
+            try {
+                personOrig = await api('/api/staff/' + encodeURIComponent(id));
+                personEditId = id;
+                $('#pEditId').textContent = 'staff_id: ' + id + ' · тайтлов: ' + (personOrig.titles || []).length;
+                $('#pNameRu').value = personOrig.nameRu || '';
+                $('#pNameEn').value = personOrig.nameEn || '';
+                $('#pProf').value = personOrig.profession || '';
+                $('#pBirth').value = personOrig.birthDate || '';
+                $('#pPoster').value = personOrig.posterUrl || '';
+                const f = personOrig.facts || {};
+                $('#pGrowth').value = f.growth || '';
+                $('#pBirthPlace').value = f.birthPlace || '';
+                $('#pBio').value = f.biography || '';
+                $('#personModalWrap').classList.remove('hidden');
+            } catch (e) { toast(e.message, true); }
+        }
+        function closePerson() { $('#personModalWrap').classList.add('hidden'); }
+        async function savePerson() {
+            const fields = {
+                name_ru: $('#pNameRu').value.trim(), name_en: $('#pNameEn').value.trim(),
+                poster_url: $('#pPoster').value.trim(), profession: $('#pProf').value.trim(),
+                birth_date: $('#pBirth').value.trim(), death_date: (personOrig && personOrig.deathDate) || '',
+                facts_json: { growth: $('#pGrowth').value.trim(), birthPlace: $('#pBirthPlace').value.trim(), biography: $('#pBio').value.trim() },
+            };
+            try {
+                await api('/api/admin/staff/' + encodeURIComponent(personEditId), { method: 'PUT', body: JSON.stringify(fields) });
+                toast('✔ Сохранено'); closePerson(); loadPeople(); loadPeopleStats();
+            } catch (e) { toast(e.message, true); }
+        }
+
+        /* ---------- Редактор деталей КП ---------- */
+        const KD_RELATIONS = ['SEQUEL', 'PREQUEL', 'SPIN_OFF', 'ANOTHER', 'FRESH', 'REMAKE'];
+        let kdKpId = '', kdData = null;
+        async function openKpDetails(kpId) {
+            if (!kpId) { toast('У тайтла нет kinopoiskId', true); return; }
+            kdKpId = kpId;
+            try { kdData = await api('/api/admin/title-details/' + encodeURIComponent(kpId)); }
+            catch (e) { toast(e.message, true); return; }
+            $('#kdSub').textContent = 'kinopoisk_id: ' + kpId + ' · ' + (kdData.title || '');
+            kdData.trailers = Array.isArray(kdData.trailers) ? kdData.trailers : [];
+            kdData.similars = Array.isArray(kdData.similars) ? kdData.similars : [];
+            kdData.sequels = Array.isArray(kdData.sequels) ? kdData.sequels : [];
+            $('#kdFacts').value = JSON.stringify(kdData.facts || {}, null, 2);
+            renderKdRows();
+            $('#kpDetModalWrap').classList.remove('hidden');
+        }
+        function closeKd() { $('#kpDetModalWrap').classList.add('hidden'); }
+        function kdRowHtml(kind, r, i) {
+            const del = `<button class="warn" style="flex:0 0 auto;padding:8px 10px" onclick="kpDelRow('${kind}',${i})">✕</button>`;
+            if (kind === 'trailers') return `<div class="row" style="margin-bottom:6px">
+                <div style="flex:1;min-width:120px"><input value="${esc(r.name || '')}" oninput="kdData.trailers[${i}].name=this.value" placeholder="Название"></div>
+                <div style="flex:2;min-width:200px"><input value="${esc(r.url || '')}" oninput="kdData.trailers[${i}].url=this.value" placeholder="URL (YouTube или виджет КП)"></div>${del}</div>`;
+            if (kind === 'similars') return `<div class="row" style="margin-bottom:6px">
+                <div style="flex:0 0 110px"><input value="${esc(r.filmId || '')}" oninput="kdData.similars[${i}].filmId=this.value" placeholder="KP ID"></div>
+                <div style="flex:1;min-width:120px"><input value="${esc(r.nameRu || '')}" oninput="kdData.similars[${i}].nameRu=this.value" placeholder="Название"></div>
+                <div style="flex:2;min-width:160px"><input value="${esc(r.poster || '')}" oninput="kdData.similars[${i}].poster=this.value" placeholder="Постер URL"></div>${del}</div>`;
+            return `<div class="row" style="margin-bottom:6px">
+                <div style="flex:0 0 110px"><input value="${esc(r.filmId || '')}" oninput="kdData.sequels[${i}].filmId=this.value" placeholder="KP ID"></div>
+                <div style="flex:1;min-width:120px"><input value="${esc(r.nameRu || '')}" oninput="kdData.sequels[${i}].nameRu=this.value" placeholder="Название"></div>
+                <div style="flex:0 0 130px"><select onchange="kdData.sequels[${i}].relation=this.value">
+                    ${KD_RELATIONS.map(x => `<option value="${x}" ${x === (r.relation || '') ? 'selected' : ''}>${x}</option>`).join('')}</select></div>
+                <div style="flex:0 0 80px"><input value="${esc(r.year || '')}" oninput="kdData.sequels[${i}].year=this.value" placeholder="Год"></div>
+                <div style="flex:2;min-width:140px"><input value="${esc(r.poster || '')}" oninput="kdData.sequels[${i}].poster=this.value" placeholder="Постер URL"></div>${del}</div>`;
+        }
+        function renderKdRows() {
+            $('#kdTrailers').innerHTML = kdData.trailers.map((r, i) => kdRowHtml('trailers', r, i)).join('') || '<p class="hint">пусто</p>';
+            $('#kdSimilars').innerHTML = kdData.similars.map((r, i) => kdRowHtml('similars', r, i)).join('') || '<p class="hint">пусто</p>';
+            $('#kdSequels').innerHTML = kdData.sequels.map((r, i) => kdRowHtml('sequels', r, i)).join('') || '<p class="hint">пусто</p>';
+        }
+        function kpAddRow(kind) {
+            const tpl = { trailers: { name: '', url: '' },
+                similars: { filmId: '', nameRu: '', poster: '' },
+                sequels: { filmId: '', nameRu: '', relation: 'SEQUEL', year: '', poster: '' } };
+            kdData[kind].push(tpl[kind]); renderKdRows();
+        }
+        function kpDelRow(kind, i) { kdData[kind].splice(i, 1); renderKdRows(); }
+        async function saveKd() {
+            let facts;
+            try { facts = JSON.parse($('#kdFacts').value || '{}'); }
+            catch (e) { toast('Факты: некорректный JSON — ' + e.message, true); return; }
+            try {
+                await api('/api/admin/title-details/' + encodeURIComponent(kdKpId), {
+                    method: 'PUT', body: JSON.stringify({
+                        facts, trailers: kdData.trailers, similars: kdData.similars, sequels: kdData.sequels }) });
+                toast('✔ Сохранено — обнови страницу тайтла');
+            } catch (e) { toast(e.message, true); }
+        }
+        async function rebuildKd() {
+            if (!confirm('Удалить сохранённые детали и пересобрать их с Кинопоиска при следующем открытии тайтла?')) return;
+            try {
+                await api('/api/admin/title-details/clear?kp_id=' + encodeURIComponent(kdKpId), { method: 'POST' });
+                toast('✔ Сброшено — открой тайтл на сайте для пересборки');
+                closeKd();
+            } catch (e) { toast(e.message, true); }
+        }
+
+        /* ---------- Сессии ---------- */
+        async function loadSessions() {
+            let d; try { d = await api('/api/admin/sessions'); } catch (e) { return; }
+            const us = d.user_sessions || [];
+            const as = d.admin_sessions || [];
+            const row = (s, who) => `<tr>
+                <td class="mono">${esc(String(s.hash || '').slice(0, 12))}…</td>
+                <td>${esc(who)}</td>
+                <td>${fmtTime(s.created_at)}</td>
+                <td>${fmtTime(s.expires_at)}</td>
+                <td>${esc(s.ip || '—')}</td>
+                <td>${s.expired ? '<span style="color:#6a6a74">истекла</span>' : '<span style="color:#4ade80">активна</span>'}</td>
+                <td class="t-actions"><button class="warn" data-act="killSession" data-hash="${esc(s.hash)}">Завершить</button></td>
+            </tr>`;
+            const table = (rows) => `<table class="ctable"><thead><tr><th>Токен</th><th>Кто</th><th>Создана</th><th>Истекает</th><th>IP</th><th>Статус</th><th></th></tr></thead><tbody>${rows}</tbody></table>`;
+            $('#sessionsOut').innerHTML =
+                `<div class="group-h" style="margin-top:0">Пользовательские (${us.length})</div>` +
+                (us.length ? table(us.map(s => row(s, s.username || '?')).join('')) : '<p class="hint">нет</p>') +
+                `<div class="group-h">Админские (${as.length})</div>` +
+                (as.length ? table(as.map(s => row(s, 'админ')).join('')) : '<p class="hint">нет</p>');
+        }
+        async function killSession(hash) {
+            if (!confirm('Завершить эту сессию? Пользователь выйдет с этого устройства.')) return;
+            try {
+                await api('/api/admin/sessions/' + encodeURIComponent(hash), { method: 'DELETE' });
+                toast('✔ Сессия завершена'); loadSessions();
+            } catch (e) { toast(e.message, true); }
+        }
+
+        /* ---------- Жалобы ---------- */
+        async function loadReports() {
+            let d; try { d = await api('/api/admin/reports?status=' + ($('#repStatus').value || 'open')); }
+            catch (e) { return; }
+            const rs = d.reports || [];
+            if (($('#repStatus').value || 'open') === 'open') setReportBadge(rs.length);
+            if (!rs.length) { $('#reportsList').innerHTML = '<p class="hint">жалоб нет</p>'; return; }
+            $('#reportsList').innerHTML = rs.map(r => `<div style="margin-bottom:14px;padding-bottom:14px;border-bottom:1px solid rgba(255,255,255,.06)">
+                    <b>${esc(r.title_name || '—')}</b> · <span style="color:#fb7185">${esc(r.reason)}</span>
+                    ${r.status !== 'open' ? ` · <span style="color:#6a6a74">${r.status === 'fixed' ? 'исправлено' : 'отклонено'}</span>` : ''}<br>
+                    <span class="mono">${fmtTime(r.ts)} · от «${esc(r.username)}» · ${esc(r.title_key)}</span>
+                    ${r.comment ? `<div class="t-sub" style="max-width:none;white-space:normal">«${esc(r.comment)}»</div>` : ''}
+                    <div class="t-actions" style="margin-top:8px">
+                        <a href="/t/${encodeURIComponent(r.title_key)}" target="_blank" rel="noopener" class="btn-link">↗ На сайт</a>
+                        <button data-act="json" data-id="${esc(r.title_key)}">JSON</button>
+                        <button data-act="recheck" data-id="${esc(r.title_key)}">⟳ Пересканировать</button>
+                        <button data-act="repSearch" data-name="${esc(r.title_name)}">В менеджере</button>
+                        ${r.status === 'open' ? `
+                        <button class="primary" style="padding:4px 10px;font-size:11px" data-act="repResolve" data-id="${r.id}" data-st="fixed">✔ Исправлено</button>
+                        <button class="warn" data-act="repResolve" data-id="${r.id}" data-st="dismissed">✘ Отклонить</button>` : ''}
+                        <button class="warn" data-act="repDel" data-id="${r.id}">🗑</button>
+                    </div>
+                </div>`).join('');
+        }
+
+        async function bulkReports(mode) {
+            if (mode === 'dismiss') {
+                if (!confirm('Отклонить ВСЕ открытые жалобы разом?')) return;
+                try {
+                    const r = await api('/api/admin/reports/bulk', { method: 'POST', body: JSON.stringify({ action: 'resolve', to: 'dismissed' }) });
+                    toast(`✔ Отклонено: ${r.affected}`); loadReports();
+                } catch (e) { toast(e.message, true); }
+            } else {
+                const st = $('#repStatus').value || 'open';
+                if (!confirm(`Удалить все жалобы со статусом «${st}»?`)) return;
+                try {
+                    const r = await api('/api/admin/reports/bulk', { method: 'POST', body: JSON.stringify({ action: 'delete', status: st }) });
+                    toast(`✔ Удалено: ${r.affected}`); loadReports();
+                } catch (e) { toast(e.message, true); }
+            }
+        }
+
+        async function repResolve(id, st) {
+            try { await api(`/api/admin/reports/${id}/resolve`, { method: 'POST', body: JSON.stringify({ status: st }) }); toast('✔ ' + (st === 'fixed' ? 'Отмечено исправленным' : 'Отклонено')); loadReports(); }
+            catch (e) { toast(e.message, true); }
+        }
+        async function repDel(id) {
+            if (!confirm('Удалить жалобу из журнала?')) return;
+            try { await api(`/api/admin/reports/${id}`, { method: 'DELETE' }); toast('✔ Удалена'); loadReports(); }
+            catch (e) { toast(e.message, true); }
+        }
+        function repSearch(name) {
+            if (!name) return;
+            $('#catQ').value = name;
+            catLoaded = true;
+            document.querySelector('.tab[data-tab="catalog"]').click();
+            loadCatalogList(1);
+        }
+
+        /* ---------- Настройки ---------- */
+        async function loadSettings() {
+            let d; try { d = await api('/api/admin/settings'); } catch (e) { return; }
+            const s = d.settings || {};
+            $('#sMaintenance').checked = !!s.maintenance_mode;
+            $('#sMaintenanceMsg').value = s.maintenance_message || '';
+            $('#sHomeTtl').value = s.home_cache_ttl_min ?? 20;
+            $('#sKpTtl').value = s.kp_cache_ttl_days ?? 7;
+            $('#sSearchLimit').value = s.search_results_limit ?? 30;
+        }
+        async function saveSettings() {
+            const m = $('#settingsMsg'); m.className = 'msg'; m.textContent = '';
+            const settings = {
+                maintenance_mode: $('#sMaintenance').checked,
+                maintenance_message: $('#sMaintenanceMsg').value.trim(),
+                home_cache_ttl_min: parseInt($('#sHomeTtl').value, 10) || 20,
+                kp_cache_ttl_days: parseInt($('#sKpTtl').value, 10) || 7,
+                search_results_limit: parseInt($('#sSearchLimit').value, 10) || 30,
+            };
+            try {
+                await api('/api/admin/settings', { method: 'POST', body: JSON.stringify({ settings }) });
+                m.classList.add('okmsg');
+                m.textContent = '✔ Сохранено' + (settings.maintenance_mode ? ' — режим обслуживания ВКЛЮЧЁН' : '');
+                loadSettings();
+            } catch (e) { m.textContent = e.message; }
+        }
+
+        /* ---------- Telegram ---------- */
+        async function loadTelegram() {
+            let d; try { d = await api('/api/admin/telegram'); } catch (e) { return; }
+            $('#tgChat').value = d.chat_id || '';
+            $('#tgToken').value = '';
+            $('#tgToken').placeholder = d.configured ? 'сохранён' : 'не задан';
+        }
+        async function saveTelegram(mode) {
+            const m = $('#settingsMsg'); m.className = 'msg';
+            const body = {};
+            if ($('#tgToken').value.trim()) body.bot_token = $('#tgToken').value.trim();
+            if (mode === 'clear') body.clear = true;
+            else if ($('#tgChat').value.trim()) body.chat_id = $('#tgChat').value.trim();
+            if (mode === 'test') body.test = true;
+            try {
+                const r = await api('/api/admin/telegram', { method: 'POST', body: JSON.stringify(body) });
+                if (r.sent) { m.classList.add('okmsg'); m.textContent = '✅ Telegram: сообщение получено'; }
+                else if (mode === 'test') m.textContent = 'Сохранено, но не отправилось: ' + (r.msg || 'проверь токен и chat_id');
+                else { m.classList.add('okmsg'); m.textContent = '✔ Сохранено'; }
+                loadTelegram();
+            } catch (e) { m.textContent = e.message; }
+        }
+
+        /* ---------- Бэкапы ---------- */
+        async function loadBackups() {
+            let d; try { d = await api('/api/admin/backups'); } catch (e) { return; }
+            const bs = d.backups || [];
+            if (!bs.length) { $('#backupsList').innerHTML = '<p class="hint">бэкапов пока нет</p>'; return; }
+            $('#backupsList').innerHTML = `<table class="ctable"><thead><tr><th>Файл</th><th>Размер</th><th>Создан</th><th></th></tr></thead><tbody>` +
+                bs.map(b => `<tr>
+                    <td class="mono">${esc(b.name)}</td>
+                    <td>${(b.size_bytes / 1048576).toFixed(1)} МБ</td>
+                    <td>${fmtTime(b.created_at)}</td>
+                    <td class="t-actions">
+                        <a href="/api/admin/backups/download/${encodeURIComponent(b.name)}" class="btn-link">⬇ Скачать</a>
+                        <button class="warn" data-act="delBackup" data-name="${esc(b.name)}">🗑</button>
+                    </td>
+                </tr>`).join('') + '</tbody></table>';
+        }
+        async function createBackup() {
+            const m = $('#backupsMsg'); m.className = 'msg';
+            m.textContent = 'Создаю бэкап — на большом каталоге это может занять минуту…';
+            try {
+                const r = await api('/api/admin/backups/create', { method: 'POST' });
+                m.classList.add('okmsg');
+                m.textContent = `✔ ${r.name}: ${(r.size_bytes / 1048576).toFixed(1)} МБ (${(r.files || []).join(', ')})`;
+                loadBackups();
+            } catch (e) { m.textContent = 'Ошибка: ' + e.message; }
+        }
+        async function deleteBackup(name) {
+            if (!confirm(`Удалить бэкап ${name}?`)) return;
+            try { await api('/api/admin/backups/' + encodeURIComponent(name), { method: 'DELETE' }); toast('✔ Удалён'); loadBackups(); }
+            catch (e) { toast(e.message, true); }
+        }
+
+        /* ---------- Сборщик ---------- */
+        function srcChanged() {
+            const s = $('#src').value;
+            const needYears = ['years', 'premieres', 'releases', 'filter_v15'].includes(s);
+            $('#fYears').classList.toggle('hidden', !needYears);
+            $('#fType').classList.toggle('hidden', s !== 'filter_v15');
+            $('#fSlug').classList.toggle('hidden', s !== 'collection');
+            $('#fUrls').classList.toggle('hidden', s !== 'urls');
+        }
+        async function setAutoResume(v) {
+            try {
+                await api('/api/admin/builder/auto-resume', { method: 'POST', body: JSON.stringify({ enabled: v }) });
+                toast(v ? '✔ Автопродолжение включено' : 'Автопродолжение выключено');
+                refresh();
+            } catch (e) {
+                const ar = $('#autoResume'); if (ar) ar.checked = !v;
+                toast('Ошибка: ' + e.message, true);
+            }
+        }
+        async function act(action) {
+            $('#actMsg').textContent = '';
+            try {
+                if (action === 'start') {
+                    const src = $('#src').value, params = {};
+                    params.auto_resume = $('#autoResume') ? $('#autoResume').checked : false;
+                    if (['years', 'premieres', 'releases'].includes(src)) { params.from_year = $('#fy').value; params.to_year = $('#ty').value || (new Date().getFullYear() + 1); }
+                    if (src === 'filter_v15') { params.type = $('#ftype').value; params.from_year = $('#fy').value; params.to_year = $('#ty').value || (new Date().getFullYear() + 1); }
+                    if (src === 'collection') params.slug = $('#slug').value;
+                    if (src === 'urls') {
+                        params.urls = $('#urls').value;
+                        if ($('#urlsReset') && $('#urlsReset').checked) params.reset_progress = true;
+                    }
+                    await api('/api/admin/builder/start', { method: 'POST', body: JSON.stringify({ source: src, params }) });
+                } else { await api(`/api/admin/builder/${action}`, { method: 'POST' }); }
+                refresh();
+            } catch (err) { $('#actMsg').textContent = err.message }
+        }
+        async function cleanup() {
+            const m = $('#actMsg'); m.className = 'msg'; m.textContent = 'Чищу…';
+            try {
+                const r = await api('/api/admin/catalog/cleanup', { method: 'POST' });
+                m.classList.add('okmsg'); m.textContent = `✔ Проверено ${r.checked}: AniLiberty ${r.anilibria_fixed}, Kodik ${r.kodik_fixed}`; refresh();
+            } catch (err) { m.textContent = 'Ошибка: ' + err.message }
+        }
+
+        /* ---------- Доступ по кодам ---------- */
+        async function loadAccess() {
+            let d; try { d = await api('/api/admin/access/data') } catch (e) { return }
+            $('#accEnabled').checked = !!d.enabled;
+            $('#codesList').innerHTML = d.codes.length ? d.codes.map(c => {
+                const dt = c.used_at ? new Date(c.used_at * 1000).toLocaleString() : 'не использован';
+                return `<div style="margin-bottom:10px;padding-bottom:10px;border-bottom:1px solid rgba(255,255,255,.06)">
+                        ${c.active ? '🟢' : '🔴'} <b>${esc(c.label) || '(без метки)'}</b> · ${c.bound_to ? ('→ <span style="color:#f7d070">' + esc(c.bound_to) + '</span>') : 'свободен'} · ${dt}<br>
+                        <span style="color:#6a6a74">hash=${esc(c.hash_short)}</span>
+                        <button style="padding:4px 10px;font-size:11px;margin-left:8px" data-act="codeToggle" data-hash="${esc(c.hash)}" data-next="${c.active ? 'off' : 'on'}">${c.active ? 'Отозвать' : 'Вернуть'}</button>
+                        <button style="padding:4px 10px;font-size:11px;margin-left:4px" data-act="codeDelete" data-hash="${esc(c.hash)}">Удалить</button>
+                    </div>`;
+            }).join('') : '<span style="color:#6a6a74">кодов пока нет</span>';
+            $('#loginsList').textContent = d.logins.length ? d.logins.map(l => `${l.ok ? '✔' : '✘'} ${l.username || '?'} · ${new Date(l.ts * 1000).toLocaleString()} · ${l.ip || ''}${l.reason ? ' · ' + l.reason : ''}`).join('\n') || '—' : '—';
+        }
+        async function setAccessPolicy(v) {
+            try { await api('/api/admin/access/policy', { method: 'POST', body: JSON.stringify({ enabled: v }) }); loadAccess(); }
+            catch (e) { $('#accEnabled').checked = !v; toast('Ошибка: ' + e.message, true); }
+        }
+        async function addCode() {
+            try {
+                const r = await api('/api/admin/access/add_code', { method: 'POST', body: JSON.stringify({ label: $('#newLabel').value.trim(), code: $('#newCustom').value.trim() || null }) });
+                showSecret('Новый код доступа', r.plaintext);
+                $('#newLabel').value = ''; $('#newCustom').value = ''; loadAccess();
+            } catch (e) { toast(e.message, true) }
+        }
+        async function codeToggle(hash, active) { try { await api('/api/admin/access/code_toggle', { method: 'POST', body: JSON.stringify({ hash, active }) }); loadAccess(); } catch (e) { toast(e.message, true) } }
+        async function codeDelete(hash) { if (!confirm('Удалить код?')) return; try { await api('/api/admin/access/code_delete', { method: 'POST', body: JSON.stringify({ hash }) }); loadAccess(); } catch (e) { toast(e.message, true) } }
+        async function userNewCode(name) {
+            try {
+                const r = await api(`/api/admin/access/user_new_code/${encodeURIComponent(name)}`, { method: 'POST' });
+                showSecret(`Новый код для «${name}» — передай его пользователю, он вводит код при входе`, r.plaintext);
+                loadUsers();
+            } catch (e) { toast(e.message, true) }
+        }
+        async function userResetPw(name) {
+            if (!confirm(`Сбросить пароль «${name}»? Новый пароль будет сгенерирован и показан один раз. Все его сессии завершатся.`)) return;
+            const pw = randomPassword();
+            try {
+                await api(`/api/admin/access/user_reset_password/${encodeURIComponent(name)}`, { method: 'POST', body: JSON.stringify({ password: pw }) });
+                showSecret(`Новый пароль для «${name}»`, pw);
+                loadUsers();
+            } catch (e) { toast(e.message, true) }
+        }
+
+        /* ---------- Журнал действий админа ---------- */
+        async function loadAudit() {
+            const lim = Math.min(500, Math.max(1, parseInt(($('#auditLimit') || {}).value, 10) || 100));
+            let d; try { d = await api('/api/admin/audit?limit=' + lim) } catch (e) { return }
+            const es = d.entries || [];
+            $('#auditList').innerHTML = es.length ? es.map(e => {
+                const t = e.ts ? new Date(e.ts * 1000).toLocaleString() : '';
+                const failed = String(e.action).indexOf('login_failed') === 0 || (e.status || 0) >= 400;
+                const st = (e.status && e.status !== 200) ? ' · HTTP ' + e.status : '';
+                return `<div style="margin-bottom:8px;padding-bottom:8px;border-bottom:1px solid rgba(255,255,255,.05);${failed ? 'color:#fb7185' : ''}">
+                    ${failed ? '✘' : '·'} ${t} · ${esc(e.ip) || '—'} · <b>${esc(e.action)}</b>${st}
+                </div>`;
+            }).join('') : '<span style="color:#6a6a74">пока пусто</span>';
+        }
+
+        /* клик по фону модалки закрывает её ТОЛЬКО если нажатие тоже было на фоне
+           (иначе выделение текста с отпусканием вне блока закрывало модалку) */
+        let _modalDown = null;
+        document.addEventListener('mousedown', e => { _modalDown = e.target; }, true);
+
+        /* ---------- Делегирование событий ---------- */
+        document.addEventListener('click', e => {
+            const el = e.target.closest('[data-act]');
+            if (!el) return;
+            const a = el.dataset.act;
+            if (a === 'json') viewJson(el.dataset.id);
+            else if (a === 'preview') openPreview(el.dataset.id);
+            else if (a === 'del') deleteById(el.dataset.id);
+            else if (a === 'edit') openEdit(el.dataset.id);
+            else if (a === 'recheck') recheckSources(el.dataset.id);
+            else if (a === 'noKp') {
+                const cb = $('#catNoKp'); if (cb) cb.checked = true;
+                document.querySelector('.tab[data-tab="catalog"]').click();
+            }
+            else if (a === 'noPoster') {
+                const cb = $('#catNoPoster'); if (cb) cb.checked = true;
+                document.querySelector('.tab[data-tab="catalog"]').click();
+            }
+            else if (a === 'noDesc') {
+                const cb = $('#catNoDesc'); if (cb) cb.checked = true;
+                document.querySelector('.tab[data-tab="catalog"]').click();
+            }
+            else if (a === 'repTab') document.querySelector('.tab[data-tab="reports"]').click();
+            else if (a === 'cacheGroup') clearCacheGroup(el.dataset.group);
+            else if (a === 'keyTest') keyTest(el.dataset.api, el.dataset.pool, parseInt(el.dataset.idx, 10));
+            else if (a === 'keyReset') keyReset(el.dataset.api, el.dataset.pool, parseInt(el.dataset.idx, 10));
+            else if (a === 'keyRemove') keyRemove(el.dataset.api, el.dataset.pool, parseInt(el.dataset.idx, 10), el.dataset.masked || '');
+            else if (a === 'newCode') userNewCode(el.dataset.name);
+            else if (a === 'resetPw') userResetPw(el.dataset.name);
+            else if (a === 'logoutAll') userLogoutAll(el.dataset.name);
+            else if (a === 'ban') userBan(el.dataset.name);
+            else if (a === 'unban') userUnban(el.dataset.name);
+            else if (a === 'delUser') userDelete(el.dataset.name);
+            else if (a === 'exportUser') userExport(el.dataset.name);
+            else if (a === 'clearHist') userClearHist(el.dataset.name);
+            else if (a === 'clearLib') userClearLib(el.dataset.name);
+            else if (a === 'editPerson') openPerson(el.dataset.id);
+            else if (a === 'delPerson') delPerson(el.dataset.id);
+            else if (a === 'kpDet') openKpDetails(el.dataset.kp);
+            else if (a === 'killSession') killSession(el.dataset.hash);
+            else if (a === 'repResolve') repResolve(parseInt(el.dataset.id, 10), el.dataset.st);
+            else if (a === 'repDel') repDel(parseInt(el.dataset.id, 10));
+            else if (a === 'repSearch') repSearch(el.dataset.name);
+            else if (a === 'delBackup') deleteBackup(el.dataset.name);
+            else if (a === 'codeToggle') codeToggle(el.dataset.hash, el.dataset.next === 'on');
+            else if (a === 'codeDelete') codeDelete(el.dataset.hash);
+        });
+        $('#inspectorQ').addEventListener('keydown', e => { if (e.key === 'Enter') searchCatalog(); });
+        $('#catQ').addEventListener('keydown', e => { if (e.key === 'Enter') loadCatalogList(1); });
+        $('#delQ').addEventListener('keydown', e => { if (e.key === 'Enter') delPreview(); });
+        $('#dbgQ').addEventListener('keydown', e => { if (e.key === 'Enter') searchDebug(); });
+        $('#uniQ').addEventListener('keydown', e => { if (e.key === 'Enter') uniSearch(); });
+        document.addEventListener('keydown', e => {
+            if (e.key === 'Escape') {
+                $('#jsonModalWrap')?.classList.add('hidden');
+                closeSecret(); closeEdit(); closePreview(); closePerson(); closeKd();
+            }
+        });
+
+        srcChanged();
+        api('/api/admin/overview').then(showDash).catch(() => showLogin());
+    </script>
+</body>
+
+</html>

@@ -1,0 +1,1 @@
+{"tmdb_proxies": ["http://proxy1:port", "http://proxy2:port", "socks5://proxy3:port"], "current_index": 2}

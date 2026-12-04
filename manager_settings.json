@@ -1,0 +1,10 @@
+{
+  "autostart_windows": true,
+  "start_minimized": true,
+  "auto_recover": true,
+  "tunnel_mode": "quick",
+  "tunnel_hostname": "",
+  "tunnel_name": "",
+  "tunnel_cred_file": "",
+  "tunnel_token": ""
+}
