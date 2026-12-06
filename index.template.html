@@ -4,8 +4,35 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-    <title>MediaServer — Тёмный кинозал</title>
-    <meta name="description" content="MediaServer — фильмы, сериалы и аниме в одном месте.">
+    <title>Kuvion — узор из миллиона историй</title>
+    <script>
+        /* Колбэк Google OAuth (/api/auth/google/callback). GitHub Pages отдаёт
+           сюда 404.html — этот инлайн-скрипт срабатывает ДО отрисовки сайта:
+           мгновенно передаёт код в окно-инициатор (popup) и закрывает себя,
+           либо при обычной навигации сразу пересылает код на бэкенд. */
+        (function () {
+            try {
+                if (location.pathname !== '/api/auth/google/callback') return;
+                var q = new URLSearchParams(location.search);
+                var code = q.get('code');
+                document.title = 'Вход через Google…';
+                /* Мгновенно останавливаем разбор страницы — сайт в окне
+                   не отрисовывается вообще, остаётся тёмный фон. */
+                try { window.stop(); } catch (e) { }
+                var qs = q.toString();
+                if (window.opener && window.opener !== window && !window.opener.closed) {
+                    try { window.opener.postMessage({ source: 'google-oauth', code: code, state: q.get('state') }, location.origin); } catch (e) { }
+                } else if (code) {
+                    fetch(location.origin + '/api-url.json').then(function (r) { return r.json(); }).then(function (j) {
+                        if (j && j.api) { location.replace(String(j.api).replace(/\/+$/, '') + '/api/auth/google/callback?' + qs); }
+                    }).catch(function () { window.close(); });
+                }
+                document.documentElement.innerHTML = '<head><style>html,body{margin:0;height:100%;background:#0b0d12}</style></head><body></body>';
+                setTimeout(function () { window.close(); }, 120);
+            } catch (e) { /* не мешаем обычной работе сайта */ }
+        })();
+    </script>
+    <meta name="description" content="Kuvion — узор из миллиона историй">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="icon" type="image/svg+xml" href="/favicon.svg">
@@ -89,7 +116,7 @@
                 </button>
 
                 <a href="/" onclick="goHome();return false;" class="flex items-center gap-2.5 shrink-0 group"
-                    aria-label="MediaServer — на главную">
+                    aria-label="Kuvion — на главную">
                     <span
                         class="w-9 h-9 rounded-xl bg-marquee/15 border border-marquee/40 flex items-center justify-center text-marqueeHi group-hover:bg-marquee/25 transition shrink-0 drop-shadow-[0_0_8px_rgba(124,77,255,0.5)]">
                         <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor"
@@ -99,7 +126,7 @@
                         </svg>
                     </span>
                     <span
-                        class="brand-name hidden lg:block text-xl font-bold font-display tracking-wide whitespace-nowrap leading-none bg-gradient-to-r from-white via-violet-300 via-fuchsia-400 to-violet-400 bg-clip-text text-transparent">MediaServer</span>
+                        class="brand-name hidden lg:block text-xl font-bold font-display tracking-wide whitespace-nowrap leading-none bg-gradient-to-r from-white via-violet-300 via-fuchsia-400 to-violet-400 bg-clip-text text-transparent">Kuvion</span>
                 </a>
 
                 <nav class="hidden md:flex items-center gap-1 shrink-0" aria-label="Основная навигация">
@@ -1019,7 +1046,7 @@
                             </svg>
                         </span>
                         <span
-                            class="font-display uppercase tracking-wide text-lg bg-gradient-to-r from-white via-violet-300 to-fuchsia-400 bg-clip-text text-transparent">MediaServer</span>
+                            class="font-display uppercase tracking-wide text-lg bg-gradient-to-r from-white via-violet-300 to-fuchsia-400 bg-clip-text text-transparent">Kuvion</span>
                     </a>
                     <p class="text-sm text-muted leading-relaxed">Твой личный кинозал: фильмы, сериалы и аниме в одном
                         месте. Удобный просмотр на любом устройстве и синхронизация библиотеки.</p>
@@ -1082,7 +1109,7 @@
 
             <!-- Копирайт + юр. ссылки -->
             <div class="border-t border-border mt-10 pt-6 flex flex-col md:flex-row items-center justify-between gap-4">
-                <p class="text-xs text-faint text-center md:text-left">© <span id="footYear"></span> MediaServer. Все
+                <p class="text-xs text-faint text-center md:text-left">© <span id="footYear"></span> Kuvion. Все
                     права
                     защищены.</p>
                 <nav class="flex flex-wrap justify-center gap-x-4 gap-y-2">
@@ -1399,7 +1426,7 @@
         aria-label="Актёры">
         <div class="min-h-full flex items-start md:items-center justify-center p-4"
             onclick="if(event.target===this)closeActorsModal()">
-            <div class="modal-panel w-full max-w-2xl rounded-2xl relative p-5 md:p-6 my-8">
+            <div class="modal-panel w-full max-w-2xl md:max-w-3xl rounded-2xl relative p-5 md:p-6 my-8">
                 <button onclick="closeActorsModal()"
                     class="absolute top-3 right-3 w-9 h-9 rounded-full btn-ghost flex items-center justify-center"
                     aria-label="Закрыть">
@@ -1443,7 +1470,7 @@
                                 <path d="M7 3v18M17 3v18M2 8h5M2 16h5M17 8h5M17 16h5" />
                             </svg>
                         </span>
-                        <span class="am-logo-text">MediaServer</span>
+                        <span class="am-logo-text">Kuvion</span>
                     </div>
                     <h2 class="am-side-title" id="amSideTitle">С возвращением<br><span class="am-side-grad">в твой кинозал</span></h2>
                     <p class="am-side-desc">Смотри фильмы, сериалы и аниме, собирай коллекцию — всё синхронизировано между
@@ -1502,7 +1529,7 @@
                             <p class="am-sub">Введи свои данные для доступа</p>
                         </div>
                     
-                        <div class="am-oauth hidden" id="amOauth">
+                        <div class="am-oauth" id="amOauth">
                             <div class="am-oauth-btn" aria-hidden="true">
                                 <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
                                     <path
@@ -1530,7 +1557,7 @@
                                 <button type="button" class="am-gcode-btn" onclick="continueGoogleWithCode()">Продолжить</button>
                             </div>
                         </div>
-                        <div class="am-divider hidden" id="amOauthDivider"><span>или</span></div>
+                        <div class="am-divider" id="amOauthDivider"><span>или</span></div>
                     
                         <form onsubmit="submitAccount(event)" class="am-form" id="amLoginForm">
                             <div class="am-field">

@@ -13,6 +13,7 @@ import html
 import zipfile
 import datetime
 from urllib.parse import quote, urlencode
+from urllib.parse import urlparse
 import access_control as AC
 from contextlib import asynccontextmanager
 
@@ -99,6 +100,38 @@ async def lifespan(_app: FastAPI):
 
 
 app = FastAPI(lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
+
+# ==================== РЕЖИМ ТУННЕЛЯ (GitHub Pages -> API) ====================
+# TUNNEL_ON=1  +  TUNNEL_ORIGIN=https://cha3er.github.io
+# Cookie работает в кросс-доменном режиме (Pages -> туннель):
+# SameSite=None; Secure + CORS для адреса сайта на GitHub Pages.
+TUNNEL_ON = os.getenv("TUNNEL_ON", "").lower() in ("1", "true", "yes")
+TUNNEL_ORIGIN = os.getenv("TUNNEL_ORIGIN", "https://cha3er.github.io").strip()
+COOKIE_SAMESITE = "none" if TUNNEL_ON else "lax"
+COOKIE_SECURE = TUNNEL_ON or os.getenv("HTTPS_ON", "").lower() == "true"
+
+if TUNNEL_ON:
+    from fastapi.middleware.cors import CORSMiddleware
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=[TUNNEL_ORIGIN, "http://localhost:8000", "http://127.0.0.1:8000",
+                      "http://localhost:8001", "http://127.0.0.1:8001"],
+        allow_credentials=True,
+        allow_methods=["*"],
+        allow_headers=["*"],
+        expose_headers=["*"],
+        max_age=600,
+    )
+
+
+def _site_redirect(path):
+    """В режиме туннеля после Google-входа возвращаем пользователя на фронт
+    (GitHub Pages), а не на адрес туннеля/localhost, иначе он увидит другую
+    копию сайта. Локально поведение прежнее (относительный редирект)."""
+    if TUNNEL_ON:
+        return RedirectResponse((TUNNEL_ORIGIN.rstrip('/')) + path)
+    return RedirectResponse(path)
+
 
 from pathlib import Path
 from fastapi.staticfiles import StaticFiles
@@ -464,8 +497,22 @@ def _session_hash(token: str) -> str:
     return hashlib.sha256(token.encode("utf-8")).hexdigest()
 
 
+def _auth_token(request: Request) -> str:
+    """Токен сессии: сначала заголовок (Authorization: Bearer / X-Session-Token),
+    затем httpOnly-cookie. Заголовок нужен для GitHub Pages -> туннель:
+    сторонние cookie в браузерах постепенно отключаются, а адрес quick-туннеля
+    меняется при каждом перезапуске (домен cookie теряется)."""
+    auth = (request.headers.get("authorization") or "").strip()
+    if auth.lower().startswith("bearer ") and auth[7:].strip():
+        return auth[7:].strip()
+    xtok = (request.headers.get("x-session-token") or "").strip()
+    if xtok:
+        return xtok
+    return request.cookies.get(SESSION_COOKIE) or ""
+
+
 def _account_user(request: Request):
-    token = request.cookies.get(SESSION_COOKIE)
+    token = _auth_token(request)
     if not token:
         return None
     try:
@@ -494,8 +541,8 @@ def _create_session(user_id: int, ip: str = ''):
 
 
 def _auth_response(user, token):
-    response = JSONResponse({"user": {"id": user["id"], "username": user["username"]}})
-    response.set_cookie(SESSION_COOKIE, token, max_age=SESSION_TTL, httponly=True, samesite="lax", secure=os.getenv("HTTPS_ON", "").lower() == "true", path="/")
+    response = JSONResponse({"user": {"id": user["id"], "username": user["username"]}, "token": token})
+    response.set_cookie(SESSION_COOKIE, token, max_age=SESSION_TTL, httponly=True, samesite=COOKIE_SAMESITE, secure=COOKIE_SECURE, path="/")
     return response
 
 
@@ -588,7 +635,7 @@ async def account_login(request: Request, payload: dict):
 
 @app.post("/api/account/logout")
 async def account_logout(request: Request):
-    token = request.cookies.get(SESSION_COOKIE)
+    token = _auth_token(request)
     if token:
         conn = sqlite3.connect(DB_PATH)
         conn.execute("DELETE FROM sessions WHERE token_hash=?", (_session_hash(token),))
@@ -677,6 +724,42 @@ def _google_base_url(request: Request) -> str:
         return 'http://' + host
     proto = request.headers.get('x-forwarded-proto') or 'https'
     return f'{proto}://{host}'
+
+
+def _google_redirect_uri(request: Request) -> str:
+    """Единый redirect_uri для всех OAuth-потоков Google.
+
+    В туннель-режиме (фронт на GitHub Pages) адрес туннеля меняется при каждом
+    запуске, поэтому в Google Console его не зарегистрировать. Используем
+    стабильный адрес сайта: https://cha3er.github.io/api/auth/google/callback —
+    GitHub Pages отдаёт на этом пути наш 404.html, код которого пересылает
+    параметры колбэка бэкенду или в opener (popup)."""
+    if TUNNEL_ON:
+        return TUNNEL_ORIGIN.rstrip('/') + '/api/auth/google/callback'
+    return _google_base_url(request) + '/api/auth/google/callback'
+
+
+def _google_token_info_local(id_token: str) -> dict:
+    """Быстрая локальная проверка id_token — БЕЗ поездки в tokeninfo Google
+    (экономит 0.5-2с на каждый popup-вход). Токен мы получили сами через
+    обмен кода с client_secret по TLS, поэтому проверяем локально:
+    aud == наш client_id, срок годности, email подтверждён."""
+    try:
+        import base64
+        payload_b64 = id_token.split('.')[1]
+        payload_b64 += '=' * (-len(payload_b64) % 4)
+        claims = json.loads(base64.urlsafe_b64decode(payload_b64))
+    except Exception:
+        raise HTTPException(401, "Не удалось прочитать токен Google")
+    if claims.get("aud") != _google_client_id():
+        raise HTTPException(401, "Токен выдан для другого сайта")
+    if float(claims.get("exp") or 0) < time.time():
+        raise HTTPException(401, "Токен Google истёк")
+    if str(claims.get("email_verified", "")).lower() not in ("true", "1"):
+        raise HTTPException(401, "У аккаунта Google не подтверждён email")
+    if not claims.get("sub") or "@" not in str(claims.get("email") or ""):
+        raise HTTPException(400, "В токене нет email")
+    return claims
 
 
 async def _google_token_info(id_token: str) -> dict:
@@ -782,9 +865,86 @@ async def account_google(request: Request, payload: dict):
     except _NeedCode as exc:
         return JSONResponse({"detail": exc.why, "need_code": True}, status_code=403)
     token = _create_session(user["id"], ip)
-    response = JSONResponse({"user": user, "new": created_new})
-    response.set_cookie(SESSION_COOKIE, token, max_age=SESSION_TTL, httponly=True, samesite="lax",
-                        secure=os.getenv("HTTPS_ON", "").lower() == "true", path="/")
+    response = JSONResponse({"user": user, "new": created_new, "token": token})
+    response.set_cookie(SESSION_COOKIE, token, max_age=SESSION_TTL, httponly=True, samesite=COOKIE_SAMESITE,
+                        secure=COOKIE_SECURE, path="/")
+    return response
+
+
+@app.post("/api/account/google/oauth")
+async def account_google_oauth(request: Request, payload: dict):
+    """Popup-вход через Google: обмен authorization_code на id_token.
+
+    Код приходит из окна accounts.google.com с redirect_uri = сайт на Pages
+    (https://cha3er.github.io/api/auth/google/callback) — он стабилен и
+    зарегистрирован в Google Console, в отличие от адреса quick-туннеля.
+    Дальше фронт использует обычный /api/account/google с этим id_token
+    (общая логика входа/регистрации/кода доступа). link=1 — привязка Google
+    к уже вошедшему аккаунту (кнопка в настройках)."""
+    cfg = _google_cfg()
+    if not cfg.get('client_id') or not cfg.get('client_secret'):
+        raise HTTPException(400, "Вход через Google не настроен")
+    code = str(payload.get("code") or "").strip()
+    link = str(payload.get("link") or "") in ("1", "true", "yes")
+    if not code:
+        raise HTTPException(400, "Пустой код Google")
+    try:
+        async with httpx.AsyncClient(timeout=10.0) as c:
+            r = await c.post("https://oauth2.googleapis.com/token", data={
+                "code": code,
+                "client_id": cfg.get('client_id', ''),
+                "client_secret": cfg.get('client_secret', ''),
+                "redirect_uri": _google_redirect_uri(request),
+                "grant_type": "authorization_code"})
+    except Exception as exc:
+        logger.warning("[google] oauth exchange: %s", exc)
+        raise HTTPException(502, "Google не ответил, попробуй ещё раз")
+    if r.status_code != 200:
+        logger.warning("[google] oauth exchange HTTP %s: %s", r.status_code, r.text[:300])
+        raise HTTPException(401, "Google не принял код — попробуй войти заново")
+    id_token = str(r.json().get("id_token") or "")
+    if not id_token:
+        raise HTTPException(401, "Google не вернул токен")
+    info = _google_token_info_local(id_token)
+
+    if link:
+        # --- привязка Google к текущей сессии (как в /api/auth/google/callback) ---
+        me = _account_user(request)
+        if me is None:
+            raise HTTPException(401, "Сессия истекла — войди и повтори привязку")
+        if me.get('has_google'):
+            raise HTTPException(400, "Google уже привязан к аккаунту")
+        gsub = str(info.get("sub") or "").strip()
+        gemail = str(info.get("email") or "").strip().lower()
+        conn = sqlite3.connect(DB_PATH)
+        if conn.execute("SELECT id FROM users WHERE google_sub=?", (gsub,)).fetchone():
+            conn.close()
+            raise HTTPException(400, "Этот Google уже привязан к другому аккаунту — "
+                                     "похоже, это твой старый Google-профиль. Удали его и повтори")
+        conn.execute("UPDATE users SET google_sub=?, email=COALESCE(NULLIF(email,''), ?) WHERE id=?",
+                     (gsub, gemail, me["id"]))
+        conn.commit()
+        conn.close()
+        ip = request.client.host if request.client else ''
+        ua = request.headers.get('user-agent', '')
+        AC.record_login(me["username"], ip, ua, True, 'google_link')
+        return {"ok": True, "linked": me["username"]}
+
+    # --- обычный вход/регистрация: делаем всё сразу (один запрос ---
+    # --- от браузера, без повторной поездки в /api/account/google) ---
+    ip = request.client.host if request.client else ''
+    ua = request.headers.get('user-agent', '')
+    access_code = str(payload.get("access") or "").strip()
+    try:
+        user, created_new = _google_login_user(info, access_code, ip, ua)
+    except _NeedCode as exc:
+        # нужен код доступа: отдаём id_token, чтобы фронт мог повторить вход
+        # через обычный /api/account/google после ввода кода
+        return JSONResponse({"detail": exc.why, "need_code": True, "id_token": id_token}, status_code=403)
+    token = _create_session(user["id"], ip)
+    response = JSONResponse({"user": user, "new": created_new, "token": token})
+    response.set_cookie(SESSION_COOKIE, token, max_age=SESSION_TTL, httponly=True, samesite=COOKIE_SAMESITE,
+                        secure=COOKIE_SECURE, path="/")
     return response
 
 
@@ -806,12 +966,12 @@ async def google_start(request: Request, link: int = Query(0)):
         raise HTTPException(400, "Вход через Google не настроен")
     host = (request.headers.get('host') or request.url.netloc).split(':')[0]
     if _is_private_ip(host):
-        return RedirectResponse('/?gerr=' + quote(
+        return _site_redirect('/?gerr=' + quote(
             'Вход через Google не работает на локальном адресе (IP) — используй логин/пароль или публичную ссылку сайта'))
     state = secrets.token_urlsafe(16)
     auth_url = ("https://accounts.google.com/o/oauth2/v2/auth?" + urlencode({
         "client_id": cfg['client_id'],
-        "redirect_uri": _google_base_url(request) + "/api/auth/google/callback",
+        "redirect_uri": _google_redirect_uri(request),
         "response_type": "code",
         "scope": "openid email profile",
         "state": state,
@@ -830,7 +990,7 @@ async def google_callback(request: Request, code: str = Query(''), state: str = 
     ua = request.headers.get('user-agent', '')
 
     def back(err):
-        return RedirectResponse('/?gerr=' + quote(str(err)))
+        return _site_redirect('/?gerr=' + quote(str(err)))
 
     if not code:
         return back('вход отменён')
@@ -844,7 +1004,7 @@ async def google_callback(request: Request, code: str = Query(''), state: str = 
                 "code": code,
                 "client_id": cfg.get('client_id', ''),
                 "client_secret": cfg.get('client_secret', ''),
-                "redirect_uri": _google_base_url(request) + "/api/auth/google/callback",
+                "redirect_uri": _google_redirect_uri(request),
                 "grant_type": "authorization_code"})
     except Exception as exc:
         logger.warning("[google] token exchange: %s", exc)
@@ -864,23 +1024,23 @@ async def google_callback(request: Request, code: str = Query(''), state: str = 
     if request.cookies.get('g_link'):
         me = _account_user(request)
         if me is None:
-            resp = RedirectResponse('/settings?gerr=' + quote('Сессия истекла — войди и повтори привязку'))
+            resp = _site_redirect('/settings?gerr=' + quote('Сессия истекла — войди и повтори привязку'))
         elif me.get('has_google'):
-            resp = RedirectResponse('/settings?gerr=' + quote('Google уже привязан к аккаунту'))
+            resp = _site_redirect('/settings?gerr=' + quote('Google уже привязан к аккаунту'))
         else:
             gsub = str(info.get("sub") or "").strip()
             gemail = str(info.get("email") or "").strip().lower()
             conn = sqlite3.connect(DB_PATH)
             if conn.execute("SELECT id FROM users WHERE google_sub=?", (gsub,)).fetchone():
                 conn.close()
-                resp = RedirectResponse('/settings?gerr=' + quote(
+                resp = _site_redirect('/settings?gerr=' + quote(
                     'Этот Google уже привязан к другому аккаунту — похоже, это твой старый Google-профиль. Удали его и повтори'))
             else:
                 conn.execute("UPDATE users SET google_sub=?, email=COALESCE(NULLIF(email,''), ?) WHERE id=?",
                              (gsub, gemail, me['id']))
                 conn.commit()
                 conn.close()
-                resp = RedirectResponse('/settings?glinked=1')
+                resp = _site_redirect('/settings?glinked=1')
         resp.delete_cookie('g_link', path='/')
         return resp
 
@@ -892,9 +1052,9 @@ async def google_callback(request: Request, code: str = Query(''), state: str = 
     except HTTPException as exc:
         return back(exc.detail)
     token = _create_session(user["id"], ip)
-    response = RedirectResponse('/?gok=' + quote(user["username"]) + ('&gnew=1' if created_new else ''))
-    response.set_cookie(SESSION_COOKIE, token, max_age=SESSION_TTL, httponly=True, samesite="lax",
-                        secure=os.getenv("HTTPS_ON", "").lower() == "true", path="/")
+    response = _site_redirect('/?gok=' + quote(user["username"]) + ('&gnew=1' if created_new else ''))
+    response.set_cookie(SESSION_COOKIE, token, max_age=SESSION_TTL, httponly=True, samesite=COOKIE_SAMESITE,
+                        secure=COOKIE_SECURE, path="/")
     response.delete_cookie("g_state", path="/")
     return response
 
@@ -904,7 +1064,11 @@ async def account_me(request: Request):
     user = _account_user(request)
     if not user:
         raise HTTPException(401, "Не авторизован")
-    return {"user": user}
+    # Отдаём токен сессии: фронт сохраняет его в localStorage и дальше шлёт
+    # Authorization: Bearer — сессия не зависит от домена (cookie нужен только
+    # для same-origin и старых клиентов). Так вход переживает смену адреса
+    # quick-туннеля и GitHub Pages.
+    return {"user": user, "token": _auth_token(request)}
 
 
 def _item_identity(item: dict) -> str:
@@ -3246,8 +3410,8 @@ async def admin_login(request: Request, payload: dict):
     conn.commit(); conn.close()
     logging.info(f"admin login: успешный вход, ip={ip}")
     response = JSONResponse({"ok": True})
-    response.set_cookie(ADMIN_COOKIE, token, max_age=ADMIN_SESSION_TTL, httponly=True, samesite="lax",
-                        secure=os.getenv("HTTPS_ON", "").lower() == "true", path="/")
+    response.set_cookie(ADMIN_COOKIE, token, max_age=ADMIN_SESSION_TTL, httponly=True, samesite=COOKIE_SAMESITE,
+                        secure=COOKIE_SECURE, path="/")
     return response
 
 
@@ -3350,6 +3514,46 @@ ALLOWED_IMAGE_HOSTS = {
 IMG_CACHE_DIR = os.path.join(os.path.dirname(DB_PATH), 'img_cache')
 os.makedirs(IMG_CACHE_DIR, exist_ok=True)
 
+# Ограничение одновременных загрузок с апстримов: страница задаёт до ~70
+# постеров сразу, без лимита узкие хосты (TMDB через прокси) отвечают 502
+# и картинки навсегда остаются заглушками. Лимит per-хост — медленный
+# хост не блокирует картинки остальных.
+_IMG_FETCH_SEMS: dict[str, asyncio.Semaphore] = {}
+_IMG_INFLIGHT: dict[str, dict] = {}
+
+
+def _img_sem(host: str) -> asyncio.Semaphore:
+    sem = _IMG_FETCH_SEMS.get(host)
+    if sem is None:
+        sem = asyncio.Semaphore(6)
+        _IMG_FETCH_SEMS[host] = sem
+    return sem
+
+
+async def _img_fetch_upstream(client, url: str) -> tuple[bytes, str]:
+    """Загрузка картинки с одной повторной попыткой (кроме честных 4xx)."""
+    last: Exception | None = None
+    for attempt in range(2):
+        try:
+            resp = await client.get(url)
+            resp.raise_for_status()
+            return resp.content, resp.headers.get("content-type", "image/jpeg")
+        except httpx.HTTPStatusError as e:
+            if 400 <= e.response.status_code < 500:
+                raise
+            last = e
+        except Exception as e:
+            last = e
+        if attempt == 0:
+            await asyncio.sleep(0.7)   # вероятный burst/rate-limit upstream
+    raise last if last else RuntimeError("img fetch failed")
+
+
+def _img_cache_response(cache_path: str, cache_key: str) -> Response:
+    with open(cache_path, 'rb') as f:
+        return Response(content=f.read(), media_type="image/jpeg",
+                        headers={"Cache-Control": "public, max-age=604800"})
+
 
 async def _fetch_image_response(url: str) -> Response:
     try:
@@ -3363,28 +3567,43 @@ async def _fetch_image_response(url: str) -> Response:
     cache_key = hashlib.sha256(url.encode()).hexdigest()
     cache_path = os.path.join(IMG_CACHE_DIR, cache_key)
     if os.path.isfile(cache_path) and time.time() - os.path.getmtime(cache_path) < 7 * 86400:
-        with open(cache_path, 'rb') as f:
-            content = f.read()
-        return Response(content=content, media_type="image/jpeg",
-                        headers={"Cache-Control": "public, max-age=604800"})
+        return _img_cache_response(cache_path, cache_key)
 
-    client = await _get_tmdb_http_client() if parsed.host == "image.tmdb.org" else await _get_http_client()
+    # Single-flight: одинаковые URL не ходят в апстрим параллельно —
+    # ждущие читают результат первого запроса
+    holder = _IMG_INFLIGHT.get(cache_key)
+    if holder is not None:
+        try:
+            content, ctype = await holder['fut']
+            return Response(content=content, media_type=ctype,
+                            headers={"Cache-Control": "public, max-age=604800"})
+        except Exception:
+            raise HTTPException(status_code=502, detail="Upstream image fetch failed")
+
+    holder = {'fut': asyncio.get_running_loop().create_future()}
+    _IMG_INFLIGHT[cache_key] = holder
     try:
-        resp = await client.get(url)
-        resp.raise_for_status()
+        client = await _get_tmdb_http_client() if parsed.host == "image.tmdb.org" else await _get_http_client()
+        async with _img_sem(parsed.host):
+            content, ctype = await _img_fetch_upstream(client, url)
+        try:
+            with open(cache_path, 'wb') as f:
+                f.write(content)
+        except Exception:
+            pass
+        if not holder['fut'].done():
+            holder['fut'].set_result((content, ctype))
+        return Response(content=content, media_type=ctype,
+                        headers={"Cache-Control": "public, max-age=604800"})
     except Exception as e:
+        if not holder['fut'].done():
+            holder['fut'].set_exception(e)
+        # consume, чтобы лог не засорялся «exception was never retrieved»
+        holder['fut'].exception()
         logger.warning(f"[img-proxy] failed to fetch {url}: {e}")
         raise HTTPException(status_code=502, detail="Upstream image fetch failed")
-
-    # Пишем в дисковый кэш (не блокируем ответ)
-    try:
-        with open(cache_path, 'wb') as f:
-            f.write(resp.content)
-    except Exception:
-        pass
-
-    return Response(content=resp.content, media_type=resp.headers.get("content-type", "image/jpeg"),
-                    headers={"Cache-Control": "public, max-age=604800"})
+    finally:
+        _IMG_INFLIGHT.pop(cache_key, None)
 
 
 @app.get("/api/img")
@@ -4733,7 +4952,7 @@ async def _resolve_playable_sources(title: str, year: str = "", media_type: str 
     title = (title or "").strip()
     if not title:
         return {}
-    cache_key = "playable_sources_v5_" + "|".join([
+    cache_key = "playable_sources_v6_" + "|".join([
         normalize_title(title), str(year or ""), str(media_type or ""), normalize_title(original_title)])
     cached = get_cache_kp(cache_key, 60 * 60 * 12)
     if cached is not None:
@@ -4803,8 +5022,12 @@ async def _resolve_playable_sources(title: str, year: str = "", media_type: str 
     def strict(item):
         return bool(_strict_names(item) & pool) and compatible(item)
 
+    # kodik может отдавать значением kinopoisk_id прямо совпадающим с КП тайтла —
+    # это точное совпадение (один тайтл, другой сезон с другим годом в их базе),
+    # год/название здесь уже не проверяем
     for item in kodik_res if isinstance(kodik_res, list) else []:
-        if strict(item):
+        item_kp = str(item.get("kinopoiskId") or "")
+        if (kp_id and item_kp == str(kp_id)) or strict(item):
             sources["kodik"] = {"link": item.get("kodikLink", ""), "id": item.get("kodikId", ""),
                                 "idType": item.get("kodikIdType", ""), "title": item.get("title", "")}
             break
@@ -4829,6 +5052,263 @@ async def _resolve_playable_sources(title: str, year: str = "", media_type: str 
 async def resolve_title_sources(title: str = Query(...), year: str = Query(""),
                                 type: str = Query(""), original_title: str = Query("")):
     return await _resolve_playable_sources(title, year, type, original_title)
+
+
+PLAYINFO_HTTP_CLIENT: httpx.AsyncClient | None = None
+_PLAYER_INFO_CACHE: dict[str, tuple[float, dict]] = {}
+
+
+async def _get_playinfo_client():
+    global PLAYINFO_HTTP_CLIENT
+    if PLAYINFO_HTTP_CLIENT is None:
+        PLAYINFO_HTTP_CLIENT = httpx.AsyncClient(
+            timeout=12.0, follow_redirects=True,
+            headers={
+                "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/152.0.0.0 Safari/537.36",
+                "Referer": "https://cha3er.github.io/",
+                "Accept": "text/html,*/*",
+            },
+        )
+    return PLAYINFO_HTTP_CLIENT
+
+
+def _uniq_json_seq(seq):
+    """Убирает дубли, сохраняя порядок (элементы могут быть dict)."""
+    seen, out = set(), []
+    for x in seq:
+        try:
+            key = json.dumps(x, sort_keys=True, ensure_ascii=False) if isinstance(x, dict) else x
+        except (TypeError, ValueError):
+            key = None
+        if key is not None and key in seen:
+            continue
+        seen.add(key)
+        out.append(x)
+    return out
+
+
+@app.get("/api/source/player-info")
+async def source_player_info(url: str = Query(...)):
+    """Внутренние данные плеера (сезоны/серии/озвучки) alloha/kodik для
+    внешнего управления. Кеш 3ч в памяти."""
+    u = (url or '').strip()
+    if not u.startswith('http'):
+        return {}
+    try:
+        p = urlparse(u)
+        host = (p.netloc or '').lower()
+    except ValueError:
+        return {}
+    if 'stravers' in host or 'alloha' in host:
+        pass  # alloha ниже
+    elif 'kodik' in host or 'kodik' in u:
+        pass  # kodik ниже
+    else:
+        return {}
+    now = time.time()
+    cached = _PLAYER_INFO_CACHE.get(u)
+    if cached and now - cached[0] < 3 * 3600:
+        return cached[1]
+    try:
+        client = await _get_playinfo_client()
+        r = await client.get(u, headers={"Referer": "https://cha3er.github.io/"})
+        if r.status_code != 200:
+            return {}
+        html = r.text
+        if 'stravers' in host or 'alloha' in host:
+            m = re.search(r"const fileList = JSON\.parse\('(.*?)'\);", html, re.S)
+            if not m:
+                return {}
+            raw = m.group(1).replace("\\'", "'")
+            try:
+                data = json.loads(raw)
+            except Exception:
+                return {}
+            if not isinstance(data, dict):
+                return {}
+            all_s = data.get('all') or {}
+            seasons = []
+            tr_union = {}
+            st_map = {}
+            ep_keys_map = {}
+            ep_ids_map = {}
+            is_movie = str(data.get('type') or '').lower() == 'movie'
+            if is_movie:
+                # фильм: all = {theatrical: {t<id>: {<качество>: {...}}}, ...} —
+                # версии + озвучки (вложенность уровней), без сезонов/серий
+                def _movie_entries(x):
+                    out = []
+                    if isinstance(x, dict):
+                        if 'id_translation' in x:
+                            out.append(x)
+                        else:
+                            for v in x.values():
+                                out.extend(_movie_entries(v))
+                    elif isinstance(x, list):
+                        for v in x:
+                            out.extend(_movie_entries(v))
+                    return out
+                mids = set()
+                for _, tblock in all_s.items():
+                    for tv in _movie_entries(tblock):
+                        tid = str(tv.get('id_translation') or '').strip()
+                        if not tid.isdigit():
+                            continue
+                        mids.add(int(tid))
+                        name = str(tv.get('translation') or '')
+                        qual = str(tv.get('quality') or '')
+                        key = int(tid)
+                        if key not in tr_union or (qual and not tr_union[key].get('quality')):
+                            tr_union[key] = {"id": key, "name": name, "quality": qual}
+                if mids:
+                    st_map[1] = sorted(mids)
+                    ep_keys_map[1] = [1]
+                    ep_ids_map[1] = {1: sorted(mids)}
+                    seasons = [{"n": 1, "count": 1}]
+            s_keys = []
+            if not seasons:
+                try:
+                    s_keys = sorted(all_s.keys(), key=lambda x: int(x))
+                except Exception:
+                    s_keys = list(all_s.keys())
+            for sk in ([] if is_movie else s_keys):
+                ep_block = all_s.get(sk) or {}
+                if not isinstance(ep_block, dict) or not ep_block:
+                    continue
+                # качество ключей серий может быть числовым
+                ep_keys = [k for k in ep_block.keys()]
+                n = None
+                try:
+                    n = int(sk)
+                except (TypeError, ValueError):
+                    pass
+                if n is None:
+                    continue
+                count = len(ep_keys)
+                ids = set()
+                ep_map = {}          # номер серии -> [id_translation,...]
+                for ek in ep_keys:
+                    try:
+                        epn = int(float(ek))
+                    except (TypeError, ValueError):
+                        continue
+                    block = ep_block.get(ek) or {}
+                    if not isinstance(block, dict):
+                        continue
+                    ep_tids = ep_map.get(epn, [])
+                    for tk, tv in block.items():
+                        if not isinstance(tv, dict):
+                            continue
+                        tid = str(tv.get('id_translation') or '').strip()
+                        if not tid.isdigit():
+                            continue
+                        ids.add(int(tid))
+                        if int(tid) not in ep_tids:
+                            ep_tids.append(int(tid))
+                        name = str(tv.get('translation') or '')
+                        qual = str(tv.get('quality') or '')
+                        key = int(tid)
+                        if key not in tr_union or (qual and not tr_union[key].get('quality')):
+                            tr_union[key] = {"id": key, "name": name, "quality": qual}
+                    ep_map[epn] = sorted(ep_tids)
+                st_map[n] = sorted(ids)
+                seasons.append({"n": n, "count": count})
+                ep_keys_map[n] = sorted(ep_map.keys())
+                ep_ids_map[n] = ep_map
+            active = data.get('active') or {}
+            result = {
+                "type": "alloha",
+                "kind": "movie" if is_movie else "serial",
+                "seasons": seasons,
+                "translations": [tr_union[k] for k in sorted(tr_union.keys())],
+                "seasonTranslations": {str(k): v for k, v in st_map.items()},
+                "epKeys": {str(k): v for k, v in ep_keys_map.items()},
+                "epTranslations": {str(k): {str(e): v for e, v in m.items()} for k, m in ep_ids_map.items()},
+                "active": {
+                    "season": active.get('seasons') if isinstance(active.get('seasons'), int) else None,
+                    "episode": active.get('episode') if isinstance(active.get('episode'), int) else None,
+                    "translation": active.get('id_translation') if isinstance(active.get('id_translation'), int) else None,
+                },
+            }
+            _PLAYER_INFO_CACHE[u] = (now, result)
+            return result
+        else:  # kodik
+            sels = re.findall(r"<select[^>]*>(.*?)</select>", html, re.S)
+            parsed = []
+            for s in sels:
+                opts = re.findall(r"<option[^>]*value=\"([^\"]*)\"[^>]*>(.*?)</option>", s, re.S)
+                parsed.append(opts)
+            if len(parsed) < 2:
+                return {}
+            res = {"type": "kodik", "seasons": [], "episodesCurrent": [], "translations": []}
+            # сел 0 — сезоны, сел 1 — серии текущего сезона, сел 2 — озвучки
+            for i, opts in enumerate(parsed[:3]):
+                for v, label in opts:
+                    label = re.sub(r"\s+", " ", label).strip()
+                    try:
+                        if i == 0:
+                            m = re.search(r"(\d+)", label)
+                            if m:
+                                res["seasons"].append({"n": int(m.group(1)), "label": label})
+                        elif i == 1:
+                            m = re.search(r"(\d+)", label)
+                            if m:
+                                res["episodesCurrent"].append(int(m.group(1)))
+                        else:
+                            # value = id озвучки, в лейбле обычно «Название (N эп.)»
+                            cnt = None
+                            mm = re.search(r"\((\d+)\s*эп", label)
+                            if mm:
+                                cnt = int(mm.group(1))
+                            name = re.sub(r"\s*\(\d+\s*эп\.?\)", "", label).strip()
+                            res["translations"].append({"id": int(v) if str(v).isdigit() else v, "name": name, "count": cnt})
+                    except Exception:
+                        continue
+            res["seasons"] = _uniq_json_seq(res["seasons"])
+            res["episodesCurrent"] = _uniq_json_seq(res["episodesCurrent"])
+            res["translations"] = _uniq_json_seq(res["translations"])
+            m_act = re.search(r"var translationId = (\d+);", html)
+            if m_act:
+                res["active"] = {"translation": int(m_act.group(1))}
+            _PLAYER_INFO_CACHE[u] = (now, res)
+            return res
+    except Exception:
+        import traceback as _tb
+        logger.warning("[player-info] failed for %s: %s", u[:80], _tb.format_exc()[-600:])
+        return {}
+
+
+TMDB_SEASONS_CACHE: dict[str, tuple[float, dict]] = {}
+
+
+@app.get("/api/title/seasons")
+async def title_seasons(tmdb: str = Query(...)):
+    """Сезоны и серии с TMDB — для внешнего управления сериями (alloha/kodik).
+    Ответ: {seasons: [{season: 1, count: 12, episodes: [1..12]}], total: N}."""
+    tmdb_id = (tmdb or '').strip()
+    if not tmdb_id.isdigit() or not TMDB_API_KEY:
+        return {"seasons": [], "total": 0}
+    cached = TMDB_SEASONS_CACHE.get(tmdb_id)
+    now = asyncio.get_event_loop().time() if hasattr(asyncio, 'get_event_loop') else 0
+    if cached and now - cached[0] < 6 * 3600 and isinstance(cached[1], dict):
+        return cached[1]
+    data = await _tmdb_get(f"/tv/{int(tmdb_id)}")
+    seasons = []
+    total = 0
+    if isinstance(data, dict):
+        for s in (data.get('seasons') or []):
+            try:
+                n = int(s.get('season_number') or 0)
+                ec = int(s.get('episode_count') or 0)
+            except (TypeError, ValueError):
+                continue
+            if n < 1 or ec < 1:
+                continue  # спецсезон 0 / пустые не нужны
+            seasons.append({"season": n, "count": ec, "episodes": list(range(1, ec + 1))})
+            total += ec
+    result = {"seasons": seasons, "total": total}
+    TMDB_SEASONS_CACHE[tmdb_id] = (now, result)
+    return result
 
 
 async def _tmdb_details_item(tmdb_id: int, media_type: str | None = None):
@@ -5628,4 +6108,4 @@ async def api_random(exclude: str = Query(""), types: str = Query(""),
     return items[0] if items else {}
 
 if __name__ == "__main__":
-    uvicorn.run(app, host="0.0.0.0", port=8000)
+    uvicorn.run(app, host="0.0.0.0", port=int(os.getenv("PORT", "8001")))

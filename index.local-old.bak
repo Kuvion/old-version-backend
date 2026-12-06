@@ -1,0 +1,2724 @@
+<!DOCTYPE html>
+<html lang="ru">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>MediaServer — Тёмный кинозал</title>
+    <meta name="description" content="MediaServer — фильмы, сериалы и аниме в одном месте.">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+    <link rel="apple-touch-icon" href="/favicon.svg">
+    <link
+        href="https://fonts.googleapis.com/css2?family=Oswald:wght@400;500;600;700&family=Inter:wght@400;500;600;700;800&display=swap"
+        rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/hls.js@1.5.15/dist/hls.min.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        bg: '#050506',
+                        surface: '#0c0c0e',
+                        surface2: '#141417',
+                        surface3: '#1c1c20',
+                        border: 'rgba(255,255,255,0.08)',
+                        borderStrong: 'rgba(255,255,255,0.16)',
+                        ink: '#f4f4f6',
+                        muted: '#9a9aa4',
+                        faint: '#6a6a74',
+                        marquee: '#e11d48',
+                        marqueeHi: '#fb7185',
+                        gold: '#f0b429',
+                        goldHi: '#f7d070',
+                        tmdbc: '#2dd4bf',
+                        kpc: '#ff8a3d',
+                        imdbc: '#f5c518',
+                        ok: '#22c55e',
+                        warn: '#eab308',
+                    },
+                    fontFamily: {
+                        display: ['Oswald', 'sans-serif'],
+                        sans: ['Inter', 'sans-serif'],
+                    },
+                    boxShadow: {
+                        card: '0 8px 24px -8px rgba(0,0,0,0.6)',
+                        pop: '0 20px 60px -12px rgba(0,0,0,0.75)',
+                        goldglow: '0 0 0 1px rgba(240,180,41,0.4), 0 8px 24px -6px rgba(240,180,41,0.25)',
+                    },
+                }
+            }
+        }
+    </script>
+    <style>
+        :root {
+            color-scheme: dark;
+        }
+
+        * {
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        html,
+        body {
+            background: #050506;
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background:
+                radial-gradient(ellipse 1200px 600px at 15% -10%, rgba(225, 29, 72, 0.10), transparent 60%),
+                radial-gradient(ellipse 900px 500px at 100% 0%, rgba(240, 180, 41, 0.06), transparent 55%),
+                #050506;
+            color: #f4f4f6;
+            min-height: 100vh;
+        }
+
+        ::selection {
+            background: rgba(225, 29, 72, 0.35);
+            color: #fff;
+        }
+
+        ::-webkit-scrollbar {
+            width: 10px;
+            height: 10px;
+        }
+
+        ::-webkit-scrollbar-track {
+            background: transparent;
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background: #2a2a30;
+            border-radius: 8px;
+            border: 2px solid #050506;
+        }
+
+        ::-webkit-scrollbar-thumb:hover {
+            background: #3a3a42;
+        }
+
+        .hide-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+
+        .hide-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+
+        a:focus-visible,
+        button:focus-visible,
+        input:focus-visible,
+        select:focus-visible,
+        [tabindex]:focus-visible,
+        .card-focusable:focus-visible {
+            outline: 2px solid #f0b429;
+            outline-offset: 2px;
+            border-radius: 6px;
+        }
+
+        button,
+        [role="button"],
+        a,
+        select,
+        .cursor-pointer {
+            cursor: pointer;
+        }
+
+        .font-display {
+            font-family: 'Oswald', sans-serif;
+            letter-spacing: 0.01em;
+        }
+
+        .marquee-rule {
+            height: 3px;
+            width: 56px;
+            border-radius: 999px;
+            background: linear-gradient(90deg, #e11d48, #f0b429 70%, transparent);
+        }
+
+        .marquee-rule-anim {
+            background-size: 200% 100%;
+            animation: marquee-shimmer 3.5s ease-in-out infinite;
+        }
+
+        @keyframes marquee-shimmer {
+
+            0%,
+            100% {
+                background-position: 0% 50%;
+            }
+
+            50% {
+                background-position: 100% 50%;
+            }
+        }
+
+        /* Poster card */
+        .poster-wrap {
+            position: relative;
+            aspect-ratio: 2/3;
+            border-radius: 12px;
+            overflow: hidden;
+            background: #111114;
+        }
+
+        .poster-img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            display: block;
+            transition: transform .45s cubic-bezier(.2, .7, .2, 1), filter .3s ease;
+        }
+
+        .poster-card:hover .poster-img,
+        .poster-card:focus-within .poster-img {
+            transform: scale(1.06);
+        }
+
+        .poster-card {
+            position: relative;
+        }
+
+        a.poster-card {
+            display: block;
+            color: inherit;
+            text-decoration: none;
+        }
+
+        .poster-scrim {
+            position: absolute;
+            inset: 0;
+            background: linear-gradient(180deg, rgba(0, 0, 0, 0) 45%, rgba(0, 0, 0, .55) 78%, rgba(0, 0, 0, .92) 100%);
+            pointer-events: none;
+        }
+
+        .poster-spotlight {
+            position: absolute;
+            inset: 0;
+            opacity: 0;
+            transition: opacity .35s ease;
+            background: radial-gradient(160px 160px at 50% 30%, rgba(240, 180, 41, 0.16), transparent 70%);
+            pointer-events: none;
+        }
+
+        .poster-card:hover .poster-spotlight,
+        .poster-card:focus-within .poster-spotlight {
+            opacity: 1;
+        }
+
+        .poster-ring {
+            position: absolute;
+            inset: 0;
+            border-radius: 12px;
+            box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .08);
+            transition: box-shadow .25s ease;
+            pointer-events: none;
+        }
+
+        .poster-card:hover .poster-ring,
+        .poster-card:focus-within .poster-ring {
+            box-shadow: inset 0 0 0 1.5px rgba(240, 180, 41, .55);
+        }
+
+        .rating-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            font-size: 11px;
+            font-weight: 700;
+            padding: 2px 7px;
+            border-radius: 999px;
+            background: rgba(5, 5, 6, .72);
+            backdrop-filter: blur(4px);
+            border: 1px solid rgba(255, 255, 255, .10);
+            color: #e5e5e8;
+            line-height: 1.5;
+        }
+
+        .status-chip {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            font-size: 10px;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: .03em;
+            padding: 3px 7px;
+            border-radius: 999px;
+            backdrop-filter: blur(4px);
+        }
+
+        .skeleton {
+            background: linear-gradient(100deg, #131316 30%, #1c1c21 45%, #131316 60%);
+            background-size: 250% 100%;
+            animation: sk 1.7s ease-in-out infinite;
+        }
+
+        @keyframes sk {
+            0% {
+                background-position: 150% 0;
+            }
+
+            100% {
+                background-position: -50% 0;
+            }
+        }
+
+        /* Carousel */
+        .row-scroller {
+            display: flex;
+            gap: 14px;
+            overflow-x: auto;
+            scroll-behavior: smooth;
+            scroll-snap-type: x proximity;
+            padding: 4px 2px 14px;
+        }
+
+        .row-scroller>* {
+            scroll-snap-align: start;
+            flex: none;
+        }
+
+        .row-nav-btn {
+            position: absolute;
+            top: 0;
+            bottom: 14px;
+            width: 48px;
+            z-index: 10;
+            display: flex;
+            align-items: center;
+            background: linear-gradient(90deg, rgba(5, 5, 6, .9), transparent);
+            opacity: 0;
+            transition: opacity .2s ease;
+            justify-content: flex-start;
+        }
+
+        .row-nav-btn.right {
+            right: 0;
+            left: auto;
+            background: linear-gradient(270deg, rgba(5, 5, 6, .9), transparent);
+            justify-content: flex-end;
+        }
+
+        .row-group:hover .row-nav-btn {
+            opacity: 1;
+        }
+
+        .row-nav-circle {
+            width: 36px;
+            height: 36px;
+            margin: 0 6px;
+            border-radius: 999px;
+            background: rgba(20, 20, 23, .9);
+            border: 1px solid rgba(255, 255, 255, .12);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: .15s ease;
+        }
+
+        .row-nav-circle:hover {
+            background: #e11d48;
+            border-color: #e11d48;
+        }
+
+        /* Header */
+        .app-header {
+            background: rgba(5, 5, 6, .78);
+            backdrop-filter: blur(14px) saturate(140%);
+            border-bottom: 1px solid rgba(255, 255, 255, .06);
+        }
+
+        /* Modal (аккаунт) */
+        .modal-overlay {
+            background: rgba(3, 3, 4, .82);
+            backdrop-filter: blur(3px);
+        }
+
+        .modal-panel {
+            background: #0c0c0e;
+            border: 1px solid rgba(255, 255, 255, .08);
+            box-shadow: 0 30px 80px -20px rgba(0, 0, 0, .8);
+        }
+
+        .btn-primary {
+            background: #e11d48;
+            color: #fff;
+            font-weight: 600;
+            transition: .18s ease;
+        }
+
+        .btn-primary:hover {
+            background: #f43f5e;
+        }
+
+        .btn-ghost {
+            background: rgba(255, 255, 255, .05);
+            border: 1px solid rgba(255, 255, 255, .10);
+            color: #e5e5e8;
+            transition: .18s ease;
+        }
+
+        .btn-ghost:hover {
+            background: rgba(255, 255, 255, .10);
+        }
+
+        .btn-ghost.is-active {
+            background: rgba(225, 29, 72, .16);
+            border-color: rgba(225, 29, 72, .55);
+            color: #fda4af;
+        }
+
+        .field-dark {
+            background: #141417;
+            border: 1px solid rgba(255, 255, 255, .10);
+            color: #f4f4f6;
+        }
+
+        .field-dark::placeholder {
+            color: #6a6a74;
+        }
+
+        .field-dark:focus {
+            border-color: #f0b429;
+        }
+
+        .player-frame {
+            position: relative;
+            width: 100%;
+            aspect-ratio: 16/9;
+            background: #000;
+            border-radius: 14px;
+            overflow: hidden;
+            border: 1px solid rgba(255, 255, 255, .08);
+            isolation: isolate;
+            /* запирает всё содержимое kinobox внутри рамки — не перекрывает шапку */
+        }
+
+        .player-frame iframe,
+        .player-frame video,
+        .player-frame .kinobox {
+            position: absolute;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            border: 0;
+        }
+
+        /* Родное меню kinobox прячем полностью: перекрывает управление в окне.
+           Программные клики по его пунктам (наши кнопки Alloha/Turbo/…) работают и так. */
+        .player-frame .kinobox_menu,
+        .player-frame .kinobox-menu,
+        .player-frame .kinobox__menu,
+        .player-frame .kinobox__menuBody,
+        .player-frame .kinobox_menu_button,
+        .player-frame .kbt_button,
+        .player-frame .kbt_list,
+        .player-frame .kbt_grid,
+        .player-frame .kbt_select,
+        .player-frame [class*="kinobox"][class*="menu"] {
+            display: none !important;
+        }
+
+        .tab-scroll-x {
+            display: flex;
+            gap: 6px;
+            overflow-x: auto;
+        }
+
+        .line-clamp-2 {
+            display: -webkit-box;
+            -webkit-line-clamp: 2;
+            -webkit-box-orient: vertical;
+            overflow: hidden;
+        }
+
+        .line-clamp-3 {
+            display: -webkit-box;
+            -webkit-line-clamp: 3;
+            -webkit-box-orient: vertical;
+            overflow: hidden;
+        }
+
+        /* Sidebar */
+        .side-link {
+            display: flex;
+            align-items: center;
+            gap: 11px;
+            padding: 9px 12px;
+            border-radius: 10px;
+            color: #b6b6be;
+            font-size: 14px;
+            font-weight: 500;
+            transition: .15s ease;
+        }
+
+        .side-link:hover {
+            background: rgba(255, 255, 255, .05);
+            color: #fff;
+        }
+
+        .side-link.active {
+            background: rgba(225, 29, 72, .14);
+            color: #fff;
+            box-shadow: inset 2px 0 0 #e11d48;
+        }
+
+        .side-link svg {
+            flex: none;
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            * {
+                animation-duration: .001ms !important;
+                animation-iteration-count: 1 !important;
+                transition-duration: .001ms !important;
+                scroll-behavior: auto !important;
+            }
+        }
+
+        [data-drawer] {
+            transition: transform .28s cubic-bezier(.2, .7, .2, 1);
+        }
+
+        .toast {
+            animation: toast-in .25s ease;
+        }
+
+        @keyframes toast-in {
+            from {
+                opacity: 0;
+                transform: translateY(8px);
+            }
+
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .loader-spin {
+            width: 26px;
+            height: 26px;
+            border-radius: 999px;
+            border: 3px solid rgba(255, 255, 255, .12);
+            border-top-color: #e11d48;
+            animation: spin .7s linear infinite;
+            display: inline-block;
+        }
+
+        .loader-spin-sm {
+            width: 16px;
+            height: 16px;
+            border-width: 2px;
+        }
+
+        @keyframes spin {
+            to {
+                transform: rotate(360deg);
+            }
+        }
+
+        .watch-toggle-btn {
+            position: relative;
+        }
+    </style>
+</head>
+
+<body class="antialiased">
+    <div id="toastHost" class="fixed z-[80] bottom-4 right-4 flex flex-col gap-2 items-end" aria-live="polite"></div>
+
+    <!-- ===================== ШЛЮЗ ДОСТУПА (нельзя закрыть) ===================== -->
+    <div id="accessGate" class="hidden">
+        <div class="gate-card">
+            <div class="flex items-center gap-2 mb-1">
+                <span
+                    style="width:34px;height:34px;border-radius:10px;background:rgba(225,29,72,.15);border:1px solid rgba(225,29,72,.4);display:flex;align-items:center;justify-content:center;color:#fb7185">
+                    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <rect x="2" y="3" width="20" height="18" rx="2" />
+                        <path d="M7 3v18M17 3v18M2 8h5M2 16h5M17 8h5M17 16h5" />
+                    </svg>
+                </span>
+                <span class="font-display uppercase tracking-wide text-lg">Media<span
+                        style="color:#fb7185">Server</span></span>
+            </div>
+            <p id="gateMsg" class="text-muted text-sm mb-4"></p>
+            <div id="gateTabs" class="flex gap-1 p-1 rounded-xl bg-surface2 border border-border mb-4">
+                <button type="button" id="gateTabReg" onclick="setGateMode('register')"
+                    class="flex-1 h-9 rounded-lg text-sm font-medium transition">Регистрация</button>
+                <button type="button" id="gateTabLog" onclick="setGateMode('login')"
+                    class="flex-1 h-9 rounded-lg text-sm font-medium transition">Вход</button>
+            </div>
+            <form id="gateForm" class="space-y-3">
+                <input id="gateLogin" required minlength="3" maxlength="32" autocomplete="username" placeholder="Логин"
+                    class="field-dark w-full h-11 rounded-xl px-3.5 text-sm focus:outline-none">
+                <input id="gatePass" required minlength="6" type="password" autocomplete="current-password"
+                    placeholder="Пароль" class="field-dark w-full h-11 rounded-xl px-3.5 text-sm focus:outline-none">
+                <input id="gateCode" required placeholder="Код доступа"
+                    class="field-dark w-full h-11 rounded-xl px-3.5 text-sm focus:outline-none">
+                <p id="gateError"
+                    class="hidden text-xs text-marqueeHi bg-marquee/10 border border-marquee/30 rounded-lg px-3 py-2">
+                </p>
+                <button id="gateSubmit" type="submit"
+                    class="btn-primary w-full h-11 rounded-xl text-sm">Продолжить</button>
+            </form>
+        </div>
+    </div>
+    <style>
+        #accessGate {
+            position: fixed;
+            inset: 0;
+            z-index: 300;
+            background: rgba(5, 5, 6, .97);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 16px;
+        }
+
+        #accessGate.hidden {
+            display: none !important;
+        }
+
+        #accessGate * {
+            box-sizing: border-box
+        }
+
+        #accessGate .gate-card {
+            width: 100%;
+            max-width: 380px;
+            background: #0c0c0e;
+            border: 1px solid rgba(255, 255, 255, .08);
+            border-radius: 18px;
+            padding: 26px;
+            box-shadow: 0 30px 80px -20px rgba(0, 0, 0, .8);
+        }
+    </style>
+
+    <!-- ===================== HEADER ===================== -->
+    <header class="app-header fixed top-0 inset-x-0 z-40 h-16">
+        <div class="h-full grid grid-cols-[auto_1fr_auto] items-center gap-3 px-3 md:px-5">
+            <div class="flex items-center gap-2 md:gap-3 min-w-0">
+                <button id="btnDrawer"
+                    class="lg:hidden w-10 h-10 flex items-center justify-center rounded-lg btn-ghost shrink-0"
+                    aria-label="Открыть меню" aria-controls="sidebar" aria-expanded="false">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                        stroke-linecap="round">
+                        <line x1="3" y1="6" x2="21" y2="6" />
+                        <line x1="3" y1="12" x2="21" y2="12" />
+                        <line x1="3" y1="18" x2="21" y2="18" />
+                    </svg>
+                </button>
+
+                <a href="/" onclick="goHome();return false;" class="flex items-center gap-2 shrink-0 group"
+                    aria-label="MediaServer — на главную">
+                    <span
+                        class="w-9 h-9 rounded-lg bg-marquee/15 border border-marquee/40 flex items-center justify-center text-marqueeHi group-hover:bg-marquee/25 transition shrink-0">
+                        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                            stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <rect x="2" y="3" width="20" height="18" rx="2" />
+                            <path d="M7 3v18M17 3v18M2 8h5M2 16h5M17 8h5M17 16h5" />
+                        </svg>
+                    </span>
+                    <span
+                        class="font-display uppercase tracking-wide text-lg hidden sm:block whitespace-nowrap">Media<span
+                            class="text-marqueeHi">Server</span></span>
+                </a>
+            </div>
+
+            <div class="flex justify-center min-w-0">
+                <div class="w-full max-w-xl relative" id="searchWrap">
+                    <div class="relative">
+                        <svg class="absolute left-3.5 top-1/2 -translate-y-1/2 text-faint" width="17" height="17"
+                            viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                            stroke-linecap="round">
+                            <circle cx="11" cy="11" r="8" />
+                            <line x1="21" y1="21" x2="16.65" y2="16.65" />
+                        </svg>
+                        <input id="searchInput" type="search" autocomplete="off" placeholder="Фильмы, сериалы, аниме…"
+                            class="field-dark w-full h-11 rounded-xl pl-10 pr-9 text-sm focus:outline-none transition"
+                            aria-label="Поиск фильмов, сериалов и аниме" role="combobox" aria-expanded="false"
+                            aria-controls="searchDropdown" aria-autocomplete="list">
+                        <button id="searchClearBtn" onclick="clearSearch()"
+                            class="hidden absolute right-2.5 top-1/2 -translate-y-1/2 w-6 h-6 rounded-full flex items-center justify-center text-faint hover:text-ink hover:bg-white/10"
+                            aria-label="Очистить поиск">
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                stroke-width="2.4" stroke-linecap="round">
+                                <line x1="18" y1="6" x2="6" y2="18" />
+                                <line x1="6" y1="6" x2="18" y2="18" />
+                            </svg>
+                        </button>
+                    </div>
+                    <div id="searchDropdown" role="listbox"
+                        class="hidden absolute mt-2 left-0 right-0 max-h-[70vh] overflow-y-auto rounded-2xl modal-panel z-50 p-2">
+                    </div>
+                </div>
+            </div>
+
+            <div class="flex items-center justify-end">
+                <button id="btnAccount" onclick="openAccountModal()"
+                    class="w-10 h-10 rounded-full btn-ghost flex items-center justify-center shrink-0"
+                    aria-label="Аккаунт">
+                    <span id="accountAvatarInit" class="hidden text-xs font-bold font-display"></span>
+                    <svg id="accountIconGuest" width="18" height="18" viewBox="0 0 24 24" fill="none"
+                        stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
+                        <circle cx="12" cy="7" r="4" />
+                    </svg>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- ===================== SIDEBAR ===================== -->
+    <div id="drawerOverlay" onclick="closeDrawer()" class="hidden fixed inset-0 bg-black/60 z-40 lg:hidden"></div>
+    <aside id="sidebar" data-drawer
+        class="fixed z-50 top-0 left-0 h-full w-72 bg-surface border-r border-border pt-20 pb-6 px-4 flex flex-col gap-6 overflow-y-auto -translate-x-full lg:translate-x-0 lg:z-30">
+        <button onclick="closeDrawer()"
+            class="lg:hidden absolute top-4 right-4 w-9 h-9 rounded-lg btn-ghost flex items-center justify-center"
+            aria-label="Закрыть меню">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"
+                stroke-linecap="round">
+                <line x1="18" y1="6" x2="6" y2="18" />
+                <line x1="6" y1="6" x2="18" y2="18" />
+            </svg>
+        </button>
+
+        <nav class="flex flex-col gap-1" aria-label="Основная навигация">
+            <a href="#" onclick="goHome();return false;" class="side-link" data-nav="home">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                    stroke-linecap="round" stroke-linejoin="round">
+                    <path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
+                    <polyline points="9 22 9 12 15 12 15 22" />
+                </svg>
+                Главная
+            </a>
+            <button onclick="openRandomModal()" class="side-link w-full text-left">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                    stroke-linecap="round" stroke-linejoin="round">
+                    <path
+                        d="m21.64 3.64-1.28-1.28a1.21 1.21 0 0 0-1.72 0L2.36 18.64a1.21 1.21 0 0 0 0 1.72l1.28 1.28a1.2 1.2 0 0 0 1.72 0L21.64 5.36a1.2 1.2 0 0 0 0-1.72Z" />
+                    <path d="m14 7 3 3" />
+                    <path d="M5 6v4M19 14v4M10 2v2M7 8H3M21 16h-4M11 3H9" />
+                </svg>
+                Случайное
+            </button>
+        </nav>
+
+
+        <div>
+            <p class="px-3 mb-2 text-[11px] font-display uppercase tracking-widest text-faint">Библиотека</p>
+            <nav class="flex flex-col gap-1" aria-label="Библиотека">
+                <a href="#" onclick="openLibrary('favorites');return false;" class="side-link" data-nav="favorites">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                        stroke-linecap="round" stroke-linejoin="round">
+                        <path
+                            d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.6l-1-1a5.5 5.5 0 0 0-7.8 7.8l1 1L12 21l7.8-7.6 1-1a5.5 5.5 0 0 0 0-7.8Z" />
+                    </svg>
+                    <span class="flex-1">Избранное</span>
+                    <span id="countFavorites" class="text-xs text-faint"></span>
+                </a>
+                <a href="#" onclick="openLibrary('watching');return false;" class="side-link" data-nav="watching">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                        stroke-linecap="round" stroke-linejoin="round">
+                        <circle cx="12" cy="12" r="10" />
+                        <polygon points="10 8 16 12 10 16 10 8" />
+                    </svg>
+                    <span class="flex-1">Смотрю</span>
+                    <span id="countWatching" class="text-xs text-faint"></span>
+                </a>
+                <a href="#" onclick="openLibrary('planned');return false;" class="side-link" data-nav="planned">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                        stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z" />
+                    </svg>
+                    <span class="flex-1">Буду смотреть</span>
+                    <span id="countPlanned" class="text-xs text-faint"></span>
+                </a>
+                <a href="#" onclick="openLibrary('watched');return false;" class="side-link" data-nav="watched">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                        stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14" />
+                        <polyline points="22 4 12 14.01 9 11.01" />
+                    </svg>
+                    <span class="flex-1">Просмотрено</span>
+                    <span id="countWatched" class="text-xs text-faint"></span>
+                </a>
+                <a href="#" onclick="openLibrary('history');return false;" class="side-link" data-nav="history">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                        stroke-linecap="round" stroke-linejoin="round">
+                        <circle cx="12" cy="12" r="10" />
+                        <polyline points="12 6 12 12 16 14" />
+                    </svg>
+                    <span class="flex-1">История</span>
+                </a>
+            </nav>
+        </div>
+
+        <div class="mt-auto">
+            <button onclick="openAccountModal()"
+                class="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl btn-ghost text-left">
+                <span id="sideAvatarInit"
+                    class="hidden w-8 h-8 rounded-full bg-marquee/20 border border-marquee/40 items-center justify-center text-xs font-bold font-display text-marqueeHi"></span>
+                <svg id="sideIconGuest" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                    stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
+                    <circle cx="12" cy="7" r="4" />
+                </svg>
+                <span class="text-sm font-medium" id="sideAccountLabel">Вход в аккаунт</span>
+            </button>
+        </div>
+    </aside>
+
+    <!-- ===================== MAIN ===================== -->
+    <main class="lg:pl-72 pt-16 min-h-screen">
+
+        <!-- HOME VIEW -->
+        <div id="homeView">
+            <div id="heroSkeleton" class="h-[46vh] min-h-[320px] max-h-[560px] skeleton"></div>
+            <section id="hero" class="hidden relative h-[46vh] min-h-[340px] max-h-[560px] overflow-hidden">
+                <img id="heroImg" src="" alt=""
+                    class="absolute inset-0 w-full h-full object-cover object-top scale-105">
+                <div class="absolute inset-0 bg-gradient-to-t from-bg via-bg/60 to-bg/10"></div>
+                <div class="absolute inset-0 bg-gradient-to-r from-bg/90 via-bg/10 to-transparent"></div>
+                <div class="absolute inset-x-0 bottom-0 px-4 md:px-10 pb-8 md:pb-12 max-w-3xl">
+                    <span
+                        class="inline-flex items-center gap-1.5 text-xs font-display uppercase tracking-widest text-goldHi mb-3">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor">
+                            <path d="M12 2l2.4 7.2H22l-6 4.4 2.3 7.2L12 16.4 5.7 20.8 8 13.6l-6-4.4h7.6z" />
+                        </svg>
+                        Сейчас в тренде
+                    </span>
+                    <h1 id="heroTitle"
+                        class="font-display uppercase text-3xl sm:text-4xl md:text-5xl leading-[1.05] mb-3 text-ink">
+                    </h1>
+                    <div class="marquee-rule marquee-rule-anim mb-4"></div>
+                    <p id="heroDesc" class="text-muted text-sm md:text-base line-clamp-3 mb-5 max-w-xl"></p>
+                    <div class="flex flex-wrap items-center gap-3">
+                        <button onclick="openHero()"
+                            class="btn-primary h-11 px-6 rounded-xl flex items-center gap-2 text-sm">
+                            <svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor">
+                                <polygon points="6 3 20 12 6 21 6 3" />
+                            </svg>
+                            Смотреть
+                        </button>
+                        <button id="heroFavBtn" onclick="heroToggleFavorite()"
+                            class="btn-ghost h-11 px-5 rounded-xl flex items-center gap-2 text-sm"
+                            aria-label="В избранное">
+                            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                <path
+                                    d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.6l-1-1a5.5 5.5 0 0 0-7.8 7.8l1 1L12 21l7.8-7.6 1-1a5.5 5.5 0 0 0 0-7.8Z" />
+                            </svg>
+                            <span>В избранное</span>
+                        </button>
+                    </div>
+                </div>
+            </section>
+
+            <div id="homeSections" class="px-4 md:px-8 pt-8 pb-16 max-w-[1920px] mx-auto space-y-9"></div>
+
+            <div id="homeError" class="hidden text-center py-24 px-4">
+                <p class="text-muted mb-4">Не удалось загрузить подборки. Проверьте соединение с сервером.</p>
+                <button onclick="loadHome(true)" class="btn-ghost px-5 py-2.5 rounded-xl text-sm">Повторить</button>
+            </div>
+        </div>
+
+        <!-- GRID VIEW (search results / library) -->
+        <div id="gridView" class="hidden px-4 md:px-8 pt-6 pb-16 max-w-[1920px] mx-auto">
+            <div class="flex items-center justify-between gap-4 mb-6">
+                <div class="flex items-center gap-3">
+                    <button onclick="goHome()"
+                        class="w-9 h-9 rounded-lg btn-ghost flex items-center justify-center shrink-0"
+                        aria-label="Назад на главную">
+                        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                            stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                            <polyline points="15 18 9 12 15 6" />
+                        </svg>
+                    </button>
+                    <div>
+                        <h2 id="gridTitle" class="font-display uppercase text-xl md:text-2xl tracking-wide"></h2>
+                        <p id="gridSubtitle" class="text-xs text-faint mt-0.5"></p>
+                    </div>
+                </div>
+            </div>
+            <div id="gridLoading" class="hidden"></div>
+            <div id="gridEmpty" class="hidden text-center py-24 px-4">
+                <p id="gridEmptyText" class="text-muted"></p>
+            </div>
+            <div id="gridGrid"
+                class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4"></div>
+        </div>
+
+        <!-- TITLE VIEW: обычная секция вместо оверлея — один общий скролл страницы -->
+        <div id="titleView" class="hidden">
+            <div class="sticky top-16 z-30 bg-bg/90 backdrop-blur border-b border-border">
+                <div class="px-4 md:px-8 h-12 flex items-center justify-between max-w-[1920px] mx-auto">
+                    <button onclick="titleBack()"
+                        class="btn-ghost h-9 px-3.5 rounded-lg flex items-center gap-2 text-sm">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                            stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+                            <polyline points="15 18 9 12 15 6" />
+                        </svg>
+                        Назад
+                    </button>
+                    <button onclick="closeTitleModal()"
+                        class="w-9 h-9 rounded-full btn-ghost flex items-center justify-center" aria-label="Закрыть">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                            stroke-width="2.3" stroke-linecap="round">
+                            <line x1="18" y1="6" x2="6" y2="18" />
+                            <line x1="6" y1="6" x2="18" y2="18" />
+                        </svg>
+                    </button>
+                </div>
+            </div>
+            <div id="titleModalBody" class="max-w-[1920px] mx-auto px-4 md:px-8 pt-5 pb-16"></div>
+        </div>
+
+    </main>
+
+    <!-- ===================== RANDOM MODAL ===================== -->
+    <div id="randomModal" class="hidden fixed inset-0 z-[75] modal-overlay overflow-y-auto" role="dialog"
+        aria-modal="true">
+        <div class="min-h-full flex items-center justify-center p-4"
+            onclick="if(event.target===this)closeRandomModal()">
+            <div class="modal-panel w-full max-w-xl rounded-2xl relative p-5">
+                <button onclick="closeRandomModal()"
+                    class="absolute top-3 right-3 w-9 h-9 rounded-full btn-ghost flex items-center justify-center"
+                    aria-label="Закрыть">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"
+                        stroke-linecap="round">
+                        <line x1="18" y1="6" x2="6" y2="18" />
+                        <line x1="6" y1="6" x2="18" y2="18" />
+                    </svg>
+                </button>
+                <h2 class="font-display uppercase text-xl tracking-wide mb-4 flex items-center gap-2 pr-10">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#f7d070" stroke-width="2"
+                        stroke-linecap="round" stroke-linejoin="round">
+                        <path
+                            d="m21.64 3.64-1.28-1.28a1.21 1.21 0 0 0-1.72 0L2.36 18.64a1.21 1.21 0 0 0 0 1.72l1.28 1.28a1.2 1.2 0 0 0 1.72 0L21.64 5.36a1.2 1.2 0 0 0 0-1.72Z" />
+                        <path d="m14 7 3 3" />
+                        <path d="M5 6v4M19 14v4M10 2v2M7 8H3M21 16h-4M11 3H9" />
+                    </svg>
+                    Что посмотреть?
+                </h2>
+                <div id="randomBody"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ===================== ACCOUNT MODAL ===================== -->
+    <div id="accountModal" class="hidden fixed inset-0 z-[70] modal-overlay overflow-y-auto" role="dialog"
+        aria-modal="true" aria-labelledby="accountModalHeading">
+        <div class="min-h-full flex items-center justify-center p-4">
+            <div class="modal-panel w-full max-w-sm rounded-2xl relative p-6">
+                <button onclick="closeAccountModal()"
+                    class="absolute top-3 right-3 w-9 h-9 rounded-full btn-ghost flex items-center justify-center"
+                    aria-label="Закрыть">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"
+                        stroke-linecap="round">
+                        <line x1="18" y1="6" x2="6" y2="18" />
+                        <line x1="6" y1="6" x2="18" y2="18" />
+                    </svg>
+                </button>
+
+                <!-- Guest: login / register -->
+                <div id="accountAuth">
+                    <h2 id="accountModalHeading" class="font-display uppercase text-xl tracking-wide mb-1">Аккаунт</h2>
+                    <p class="text-muted text-sm mb-5">Синхронизируйте библиотеку и историю между устройствами.</p>
+                    <div class="flex gap-1 p-1 rounded-xl bg-surface2 border border-border mb-5" role="tablist">
+                        <button id="loginTab" role="tab" onclick="setAccountMode('login')"
+                            class="flex-1 h-9 rounded-lg text-sm font-medium transition">Вход</button>
+                        <button id="registerTab" role="tab" onclick="setAccountMode('register')"
+                            class="flex-1 h-9 rounded-lg text-sm font-medium transition">Регистрация</button>
+                    </div>
+                    <form onsubmit="submitAccount(event)" class="space-y-3">
+                        <div>
+                            <label for="accountLogin" class="text-xs text-faint font-medium mb-1 block">Логин</label>
+                            <input id="accountLogin" required minlength="3" maxlength="32" pattern="[A-Za-z0-9_\-]+"
+                                autocomplete="username"
+                                class="field-dark w-full h-11 rounded-xl px-3.5 text-sm focus:outline-none"
+                                placeholder="latin_letters_only">
+                        </div>
+                        <div>
+                            <label for="accountPassword"
+                                class="text-xs text-faint font-medium mb-1 block">Пароль</label>
+                            <input id="accountPassword" required minlength="6" type="password"
+                                autocomplete="current-password"
+                                class="field-dark w-full h-11 rounded-xl px-3.5 text-sm focus:outline-none"
+                                placeholder="Минимум 6 символов">
+                        </div>
+                        <div>
+                            <label for="accountCode" class="text-xs text-faint font-medium mb-1 block">Код
+                                доступа</label>
+                            <input id="accountCode" autocomplete="one-time-code"
+                                class="field-dark w-full h-11 rounded-xl px-3.5 text-sm focus:outline-none"
+                                placeholder="Код администратора">
+                        </div>
+                        <p id="accountError"
+                            class="hidden text-xs text-marqueeHi bg-marquee/10 border border-marquee/30 rounded-lg px-3 py-2">
+                        </p>
+                        <button id="accountSubmit" type="submit"
+                            class="btn-primary w-full h-11 rounded-xl text-sm mt-1 flex items-center justify-center gap-2">
+                            <span id="accountSubmitText">Войти</span>
+                            <span id="accountSubmitLoader" class="hidden loader-spin loader-spin-sm"></span>
+                        </button>
+                    </form>
+                </div>
+
+                <!-- Logged in -->
+                <div id="accountLoggedIn" class="hidden">
+                    <div class="flex items-center gap-3 mb-5">
+                        <span
+                            class="w-12 h-12 rounded-full bg-marquee/20 border border-marquee/40 flex items-center justify-center text-base font-bold font-display text-marqueeHi"
+                            id="accountBigAvatar"></span>
+                        <div>
+                            <p class="font-semibold" id="accountUsername"></p>
+                            <p class="text-xs text-ok flex items-center gap-1.5"><span
+                                    class="w-1.5 h-1.5 rounded-full bg-ok inline-block"></span>Синхронизация активна</p>
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-2 gap-2 mb-5 text-center">
+                        <div class="bg-surface2 border border-border rounded-xl py-3">
+                            <p class="text-lg font-bold font-display" id="statFavorites">0</p>
+                            <p class="text-[11px] text-faint">в избранном</p>
+                        </div>
+                        <div class="bg-surface2 border border-border rounded-xl py-3">
+                            <p class="text-lg font-bold font-display" id="statHistory">0</p>
+                            <p class="text-[11px] text-faint">в истории</p>
+                        </div>
+                    </div>
+                    <button onclick="logoutAccount()"
+                        class="btn-ghost w-full h-11 rounded-xl text-sm flex items-center justify-center gap-2 mb-2">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                            stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+                            <polyline points="16 17 21 12 16 7" />
+                            <line x1="21" y1="12" x2="9" y2="12" />
+                        </svg>
+                        Выйти
+                    </button>
+                    <button onclick="confirmDeleteAccount()"
+                        class="w-full h-10 rounded-xl text-xs text-marqueeHi/80 hover:text-marqueeHi hover:bg-marquee/10 transition">
+                        Удалить аккаунт
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        'use strict';
+        /* ============================================================
+           ICONS
+           ============================================================ */
+        const ICONS = {
+            star: '<svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l2.9 6.6 7.1.6-5.4 4.7 1.7 7-6.3-3.9-6.3 3.9 1.7-7-5.4-4.7 7.1-.6z"/></svg>',
+            heart: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.6l-1-1a5.5 5.5 0 0 0-7.8 7.8l1 1L12 21l7.8-7.6 1-1a5.5 5.5 0 0 0 0-7.8Z"/></svg>',
+            play: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polygon points="10 8 16 12 10 16 10 8"/></svg>',
+            bookmark: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>',
+            check: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>',
+            trash: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6m5 0V4a2 2 0 0 1 2-2h0a2 2 0 0 1 2 2v2"/></svg>',
+            chevronLeft: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>',
+            chevronRight: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>',
+            info: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>',
+            alert: '<svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0Z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>',
+            film: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="18" rx="2"/><path d="M7 3v18M17 3v18M2 8h5M2 16h5M17 8h5M17 16h5"/></svg>',
+            sparkles: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 4.8L19 9.5l-4.7 2L12 17l-1.9-5.5L5 9.5l5.1-1.7z"/></svg>',
+            layers: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg>',
+            users: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>',
+            clapper: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.2 6 3 11l-.9-2.4c-.3-1.1.4-2.2 1.5-2.5l13.1-3.6c1.1-.3 2.2.4 2.5 1.5Z"/><path d="m6.2 5.3 3.1 4"/><path d="m12.4 3.4 3.1 4"/><path d="M3 11h18v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/></svg>',
+            wand: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m21.64 3.64-1.28-1.28a1.21 1.21 0 0 0-1.72 0L2.36 18.64a1.21 1.21 0 0 0 0 1.72l1.28 1.28a1.2 1.2 0 0 0 1.72 0L21.64 5.36a1.2 1.2 0 0 0 0-1.72Z"/><path d="m14 7 3 3"/><path d="M5 6v4M19 14v4M10 2v2M7 8H3M21 16h-4M11 3H9"/></svg>',
+        };
+        function icon(name) { return ICONS[name] || ''; }
+
+        /* ============================================================
+           STATE
+           ============================================================ */
+        const $ = (s, r) => (r || document).querySelector(s);
+        const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
+
+        let HOME_DATA = null;
+        let libraryState = safeParse(localStorage.getItem('mediaserver_library'), {});
+        let recentlyViewed = safeParse(localStorage.getItem('mediaserver_recent'), []);
+        let deletedState = safeParse(localStorage.getItem('mediaserver_deleted'), { library: {}, history: {}, progress: {} });
+        let accountUser = null;
+        let accountRevision = 0;
+        let accountMode = 'login';
+        let accountActionQueue = Promise.resolve();
+        let accountPendingActions = 0;
+        let accountPollTimer = null;
+
+        let currentItem = null;
+        let currentPlayerButtons = [];
+        let selectedKinoboxSource = localStorage.getItem('mediaserver_kinobox_source') || 'auto';
+        let titlePageRequestId = 0;
+        let extraRequestId = 0;
+        let hlsInstance = null;
+        let kinoboxLoaded = false;
+        let kinoboxHintTimer = null;
+        let kbMenuPollTimer = null;
+        let searchDebounceTimer = null;
+        let searchRequestId = 0;
+        let currentGridType = null;   // null => главная, иначе тип сетки ('search'|'favorites'|...)
+        let titleOpen = false;        // открыта ли сейчас страница тайтла
+        let savedScrollY = 0;         // куда вернуться после закрытия тайтла
+
+        function safeParse(str, fallback) { try { const v = JSON.parse(str); return v == null ? fallback : v; } catch (e) { return fallback; } }
+
+        /* ============================================================
+           HELPERS
+           ============================================================ */
+        function img(url) {
+            if (!url) return '';
+            return `/api/img?url=${encodeURIComponent(url)}`;
+        }
+        function placeholderSvg(w, h) {
+            const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#141417"/><stop offset="1" stop-color="#0c0c0e"/></linearGradient></defs><rect width="100%" height="100%" fill="url(#g)"/><g stroke="#3a3a42" stroke-width="1.5" fill="none" stroke-linecap="round" stroke-linejoin="round" transform="translate(${w / 2 - 14},${h / 2 - 14})"><rect x="2" y="3" width="20" height="18" rx="2"/><path d="M7 3v18M17 3v18M2 8h5M2 16h5M17 8h5M17 16h5"/></g></svg>`;
+            return `data:image/svg+xml,${encodeURIComponent(svg)}`;
+        }
+        function normalizeClientTitle(v) { return String(v || '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ''); }
+        function itemKey(it) {
+            if (it?.kinopoiskId) return `kp:${it.kinopoiskId}`;
+            if (it?.tmdbId) return `tmdb:${it.tmdbId}:${it?.type || ''}`;
+            if (it?.imdbId) return `imdb:${it.imdbId}`;
+            return `title:${normalizeClientTitle(it?.title || '')}:${it?.year || ''}:${it?.type || ''}`;
+        }
+        function escapeHtml(v) {
+            return String(v ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+        }
+        function escapeAttr(v) { return escapeHtml(v).replace(/`/g, '&#96;'); }
+        function isInLibrary(type, it) { return !!(libraryState[type] && libraryState[type][itemKey(it)]); }
+
+        function ratingBadgesHtml(it) {
+            const tmdb = Number(it.rating_tmdb), kp = Number(it.rating_kp), imdb = Number(it.rating_imdb);
+            let parts = '';
+            if (Number.isFinite(kp) && kp > 0) parts += `<span class="rating-pill">${icon('star')}<span style="color:#ff8a3d">KP</span> ${kp.toFixed(1)}</span>`;
+            if (Number.isFinite(imdb) && imdb > 0) parts += `<span class="rating-pill">${icon('star')}<span style="color:#f5c518">IMDb</span> ${imdb.toFixed(1)}</span>`;
+            if (Number.isFinite(tmdb) && tmdb > 0) parts += `<span class="rating-pill">${icon('star')}<span style="color:#2dd4bf">TMDB</span> ${tmdb.toFixed(1)}</span>`;
+            return parts;
+        }
+        function statusBadgesHtml(it) {
+            let parts = '';
+            if (isInLibrary('favorites', it)) parts += `<span class="status-chip bg-marquee/80 text-white">${icon('heart')}</span>`;
+            if (isInLibrary('watching', it)) parts += `<span class="status-chip bg-tmdbc/85 text-black">Смотрю</span>`;
+            if (isInLibrary('planned', it)) parts += `<span class="status-chip bg-goldHi/90 text-black">Буду смотреть</span>`;
+            if (isInLibrary('watched', it)) parts += `<span class="status-chip bg-ok/90 text-black">Просмотрено</span>`;
+            return parts;
+        }
+        function typeLabel(it) { return it.type || ''; }
+
+        /* ============================================================
+           TOASTS
+           ============================================================ */
+        function toast(msg, kind) {
+            const host = $('#toastHost');
+            const el = document.createElement('div');
+            el.className = 'toast text-sm px-4 py-2.5 rounded-xl border shadow-card ' + (kind === 'error' ? 'bg-marquee/15 border-marquee/40 text-[#fda4af]' : 'bg-surface2 border-border text-ink');
+            el.textContent = msg;
+            host.appendChild(el);
+            setTimeout(() => { el.style.opacity = '0'; el.style.transition = 'opacity .3s ease'; setTimeout(() => el.remove(), 320); }, 2600);
+        }
+
+        /* ============================================================
+           ССЫЛКИ И РОУТИНГ: /film/123/ · /series/456/ · /anime/789/
+           Фолбэк для тайтлов без ID Кинопоиска: /t/<ключ>
+           Страница тайтла — обычная секция вместо оверлея: главный
+           контент полностью скрывается, скролл у страницы один.
+           ============================================================ */
+        function typeSlug(it) {
+            const t = String((it && it.type) || '').toLowerCase();
+            if (t.includes('аним')) return 'anime';
+            if (t.includes('сериал')) return 'series';
+            return 'film';
+        }
+        function titleHref(it) {
+            const kp = String((it && it.kinopoiskId) || '').trim();
+            if (/^\d+$/.test(kp)) return `/${typeSlug(it)}/${kp}/`;
+            return '/t/' + encodeURIComponent(itemKey(it));
+        }
+        function handleCardActivate(ev, key) {
+            if (ev.button !== 0) return true;                                       // колёсико — браузер сам откроет href
+            if (ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.altKey) return true;  // Ctrl/Cmd+клик — тоже браузер
+            ev.preventDefault();
+            navigateToTitle(key);
+            return false;
+        }
+        function openTitleByKey(key) { navigateToTitle(key); }
+
+        function showMainViews() {
+            if (currentGridType) {
+                $('#gridView').classList.remove('hidden');
+                $('#homeView').classList.add('hidden');
+            } else {
+                $('#gridView').classList.add('hidden');
+                $('#homeView').classList.remove('hidden');
+            }
+        }
+
+        function showTitleView() {
+            savedScrollY = window.scrollY;
+            $('#homeView').classList.add('hidden');
+            $('#gridView').classList.add('hidden');
+            $('#titleView').classList.remove('hidden');
+            titleOpen = true;
+            window.scrollTo(0, 0);
+        }
+
+        function hideTitlePageSilently() {
+            const wasOpen = titleOpen;
+            destroyPlayer();
+            currentItem = null;
+            titlePageRequestId++;
+            extraRequestId++;
+            $('#titleView').classList.add('hidden');
+            $('#titleModalBody').innerHTML = '';
+            titleOpen = false;
+            showMainViews();
+            if (wasOpen) window.scrollTo(0, savedScrollY || 0);
+        }
+
+        function leaveTitleIfNeeded(nextGridType) {
+            if ($('#titleView').classList.contains('hidden')) return;
+            if (nextGridType !== undefined) currentGridType = nextGridType;
+            if (location.pathname !== '/') history.pushState({}, '', '/');
+            hideTitlePageSilently();
+        }
+
+        function navigateToTitle(key) {
+            const it = getRegistered(key);
+            const target = it ? titleHref(it) : ('/t/' + encodeURIComponent(key));
+            if (location.pathname !== target) history.pushState({ t: key }, '', target);
+            loadTitlePage(key);
+        }
+
+        async function loadTitlePage(key) {
+            const reqId = ++titlePageRequestId;
+            showTitleView();
+            destroyPlayer();
+            $('#titleModalBody').innerHTML = titleSkeletonHTML();  // <-- заменено на скелетон
+
+            let it = getRegistered(key);
+            if (!it) {
+                try {
+                    const res = await fetch(`/api/title/by-key?key=${encodeURIComponent(key)}`);
+                    if (!res.ok) throw new Error('HTTP ' + res.status);
+                    it = await res.json();
+                    registerItem(it);
+                } catch (e) {
+                    if (reqId !== titlePageRequestId) return;
+                    $('#titleModalBody').innerHTML = `<div class="flex flex-col items-center justify-center py-28 gap-4 text-muted"><span class="text-warn">${icon('alert')}</span><p>Не удалось открыть тайтл.</p><button class="btn-primary px-5 h-10 rounded-xl text-sm" onclick="goHome()">На главную</button></div>`;
+                    return;
+                }
+            }
+            if (reqId !== titlePageRequestId) return;
+            await openTitleModal(it);
+        }
+
+        function closeTitleModal() {
+            hideTitlePageSilently();
+            if (location.pathname.startsWith('/t/') ||
+                /^\/(film|series|anime)\/\d+\/?$/.test(location.pathname)) {
+                history.pushState({}, '', '/');
+            }
+        }
+
+        function titleBack() {
+            if (history.state && history.state.t) history.back();  // пришли изнутри сайта — штатный «назад»
+            else closeTitleModal();                                 // прямая ссылка — просто на главную
+        }
+
+        window.addEventListener('popstate', () => routeFromLocation());
+        async function routeFromLocation() {
+            let m = location.pathname.match(/^\/(film|series|anime)\/(\d+)\/?$/);
+            if (m) return loadTitlePage('kp:' + m[2]);
+            m = location.pathname.match(/^\/t\/(.+)\/?$/);
+            if (m) {
+                let key = m[1];
+                try { key = decodeURIComponent(key); } catch (e) { }
+                return loadTitlePage(key);
+            }
+            hideTitlePageSilently();
+        }
+
+        /* ============================================================
+           CARD REGISTRY + CARD
+           ============================================================ */
+        const ITEM_REGISTRY = new Map();
+        function registerItem(it) { const k = itemKey(it); ITEM_REGISTRY.set(k, it); return k; }
+        function getRegistered(k) { return ITEM_REGISTRY.get(k); }
+
+        function renderCard(it, opts) {
+            opts = opts || {};
+            const key = registerItem(it);
+            const safeKey = escapeAttr(key);
+            const href = escapeAttr(titleHref(it));
+            const poster = img(it.poster) || placeholderSvg(300, 450);
+            const removeBtnHtml = opts.removable ? `
+    <button class="w-7 h-7 rounded-full bg-black/65 hover:bg-marquee flex items-center justify-center backdrop-blur transition shrink-0"
+      title="Удалить из истории" aria-label="Удалить из истории"
+      onclick="event.preventDefault();event.stopPropagation();removeHistory('${safeKey}')">${icon('trash')}</button>` : '';
+            const statusHtml = statusBadgesHtml(it);
+            const rightStackHtml = (removeBtnHtml || statusHtml)
+                ? `<div class="absolute top-2 right-2 z-10 flex flex-col gap-1 items-end max-w-[62%]">${removeBtnHtml}${statusHtml}</div>`
+                : '';
+            return `
+  <a class="poster-card card-focusable" draggable="false" href="${href}"
+     aria-label="${escapeAttr(it.title)}${it.year ? ', ' + escapeAttr(it.year) : ''}"
+     onclick="return handleCardActivate(event, '${safeKey}')">
+    <div class="poster-wrap">
+      <img src="${poster}" alt="" loading="lazy" class="poster-img" onerror="this.onerror=null;this.src=placeholderSvg(300,450)">
+      <div class="poster-scrim"></div>
+      <div class="poster-spotlight"></div>
+      <div class="poster-ring"></div>
+      <div class="absolute top-2 left-2 right-20 flex flex-wrap gap-1">${ratingBadgesHtml(it)}</div>
+      ${rightStackHtml}
+      <div class="absolute bottom-0 left-0 right-0 p-2.5">
+        <p class="text-[13px] font-semibold leading-snug line-clamp-2 text-ink">${escapeHtml(it.title)}</p>
+        <p class="text-[11px] text-muted mt-0.5">${escapeHtml(it.year || '')}${it.year && it.type ? ' · ' : ''}${escapeHtml(typeLabel(it))}</p>
+      </div>
+    </div>
+  </a>`;
+        }
+
+        /* ============================================================
+           SKELETON GENERATORS
+           ============================================================ */
+        function titleSkeletonHTML() {
+            return `
+                <div class="relative h-64 md:h-80 overflow-hidden rounded-2xl skeleton"></div>
+                <div class="-mt-16 md:-mt-20 relative pb-2">
+                    <div class="flex gap-5 items-end">
+                        <div class="w-24 md:w-36 aspect-[2/3] rounded-xl skeleton shrink-0"></div>
+                        <div class="min-w-0 flex-1 space-y-3">
+                            <div class="h-8 md:h-12 w-3/4 skeleton rounded-lg"></div>
+                            <div class="h-4 w-1/3 skeleton rounded"></div>
+                            <div class="flex gap-2 mt-4">
+                                <div class="h-10 w-32 skeleton rounded-xl"></div>
+                                <div class="h-10 w-32 skeleton rounded-xl"></div>
+                                <div class="h-10 w-32 skeleton rounded-xl"></div>
+                            </div>
+                            <div class="flex flex-wrap gap-1.5 mt-4">
+                                <div class="h-6 w-20 skeleton rounded-full"></div>
+                                <div class="h-6 w-24 skeleton rounded-full"></div>
+                                <div class="h-6 w-16 skeleton rounded-full"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="py-6 grid grid-cols-1 lg:grid-cols-3 gap-7">
+                    <div class="lg:col-span-2 min-w-0">
+                        <div class="mb-3 h-10 w-64 skeleton rounded-xl"></div>
+                        <div class="player-frame skeleton"></div>
+                        <div class="mt-4 bg-white/[.03] rounded-2xl p-5 border border-border">
+                            <div class="h-4 w-24 skeleton rounded mb-3"></div>
+                            <div class="space-y-2">
+                                <div class="h-3 w-full skeleton rounded"></div>
+                                <div class="h-3 w-5/6 skeleton rounded"></div>
+                                <div class="h-3 w-4/6 skeleton rounded"></div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="text-muted text-sm min-w-0 space-y-4">
+                        <div class="h-4 w-40 skeleton rounded"></div>
+                        <div class="h-3 w-full skeleton rounded"></div>
+                        <div class="h-3 w-11/12 skeleton rounded"></div>
+                        <div class="h-3 w-4/5 skeleton rounded"></div>
+                    </div>
+                </div>`;
+        }
+
+        function cardSkeletonHTML() {
+            return `
+                <div class="poster-card">
+                    <div class="poster-wrap skeleton"></div>
+                    <div class="mt-2 h-3 w-full skeleton rounded"></div>
+                    <div class="mt-1.5 h-3 w-3/4 skeleton rounded"></div>
+                </div>`;
+        }
+
+        function gridSkeletonHTML(count = 4) {
+            const cards = Array.from({ length: count }, () => cardSkeletonHTML()).join('');
+            return `<div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4">${cards}</div>`;
+        }
+
+        function searchDropdownSkeletonHTML() {
+            return `
+                <div class="px-3 py-2">
+                    ${Array.from({ length: 4 }, () => `
+                        <div class="flex items-center gap-3 p-2 rounded-xl">
+                            <div class="w-11 h-16 skeleton rounded-lg shrink-0"></div>
+                            <div class="flex-1 min-w-0 space-y-2">
+                                <div class="h-3 w-3/4 skeleton rounded"></div>
+                                <div class="h-2 w-1/2 skeleton rounded"></div>
+                            </div>
+                        </div>`).join('')}
+                </div>`;
+        }
+
+        /* ============================================================
+           CAROUSELS / HOME
+           ============================================================ */
+        const HOME_SECTIONS = [
+            { key: 'trending', title: 'В тренде', icon: 'sparkles' },
+            { key: 'popular', title: 'Популярное сейчас', icon: 'film' },
+            { key: 'topRated', title: 'Лучшие по рейтингу', icon: 'star' },
+            { key: 'newReleases', title: 'Новинки', icon: 'wand' },
+            { key: 'series', title: 'Популярные сериалы', icon: 'layers' },
+            { key: 'topSeries', title: 'Лучшие сериалы', icon: 'star' },
+            { key: 'anime', title: 'Аниме', icon: 'sparkles' },
+        ];
+
+        function renderRow(rowKey, title, iconName, items) {
+            if (!items || !items.length) return '';
+            return `
+  <section class="row-group relative" aria-label="${escapeAttr(title)}">
+    <div class="flex items-center gap-2.5 mb-3 px-0.5">
+      <span class="marquee-rule" style="width:22px"></span>
+      <h2 class="font-display uppercase text-base md:text-lg tracking-wide text-ink">${escapeHtml(title)}</h2>
+    </div>
+    <div class="relative">
+      <div class="row-scroller hide-scrollbar" data-row="${rowKey}">
+        ${items.map(it => `<div class="w-[132px] sm:w-[150px] md:w-[168px]">${renderCard(it)}</div>`).join('')}
+      </div>
+      <button class="row-nav-btn left" onclick="scrollRow(this,-1)" aria-label="Прокрутить назад"><span class="row-nav-circle">${icon('chevronLeft')}</span></button>
+      <button class="row-nav-btn right" onclick="scrollRow(this,1)" aria-label="Прокрутить вперёд"><span class="row-nav-circle">${icon('chevronRight')}</span></button>
+    </div>
+  </section>`;
+        }
+        function scrollRow(btn, dir) {
+            const row = btn.closest('.row-group').querySelector('.row-scroller');
+            row.scrollBy({ left: dir * Math.max(480, row.clientWidth * 0.85), behavior: 'smooth' });
+        }
+
+        function renderHistoryRow() {
+            const valid = (recentlyViewed || []).filter(x => x && x.title).slice(0, 20);
+            if (!valid.length) return '';
+            return renderRow('history', 'Вы недавно смотрели', 'sparkles', valid);
+        }
+
+        function renderHome() {
+            const box = $('#homeSections');
+            if (!HOME_DATA) { return; }
+            const parts = HOME_SECTIONS.map(s => renderRow(s.key, s.title, s.icon, HOME_DATA[s.key]));
+            parts.push(renderHistoryRow());
+            box.innerHTML = parts.filter(Boolean).join('');
+            $('#homeSections').classList.remove('hidden');
+
+            const heroItem = (HOME_DATA.trending && HOME_DATA.trending[0]) || (HOME_DATA.popular && HOME_DATA.popular[0]);
+            if (heroItem) {
+                registerItem(heroItem);
+                window._heroKey = itemKey(heroItem);
+                $('#heroImg').src = img(heroItem.cover || heroItem.poster) || '';
+                $('#heroTitle').textContent = heroItem.title || '';
+                $('#heroDesc').textContent = heroItem.description || '';
+                updateHeroFavBtn();
+                $('#heroSkeleton').classList.add('hidden');
+                $('#hero').classList.remove('hidden');
+            } else {
+                $('#heroSkeleton').classList.add('hidden');
+            }
+        }
+        function updateHeroFavBtn() {
+            const btn = $('#heroFavBtn'); if (!btn || !window._heroKey) return;
+            const it = getRegistered(window._heroKey);
+            const fav = it && isInLibrary('favorites', it);
+            btn.classList.toggle('is-active', !!fav);
+            btn.querySelector('span').textContent = fav ? 'В избранном' : 'В избранное';
+        }
+        function heroToggleFavorite() {
+            const it = getRegistered(window._heroKey);
+            if (it) { setLibraryStatus('favorites', it); updateHeroFavBtn(); }
+        }
+        function openHero() { if (window._heroKey) navigateToTitle(window._heroKey); }
+
+        async function loadHome(force) {
+            $('#homeError').classList.add('hidden');
+            const validCache = () => {
+                try {
+                    const cached = sessionStorage.getItem('mediaserver_home_cache');
+                    const at = Number(sessionStorage.getItem('mediaserver_home_cache_at') || 0);
+                    if (!cached || Date.now() - at > 5 * 60 * 1000) return null;
+                    const d = JSON.parse(cached);
+                    return (d && Object.values(d).some(v => Array.isArray(v) && v.length)) ? d : null;
+                } catch (e) { return null; }
+            };
+            try {
+                if (!force) {
+                    const c = validCache();
+                    if (c) { HOME_DATA = c; renderHome(); return; }
+                }
+                const res = await fetch('/api/home', { cache: 'no-store' });
+                if (!res.ok) throw new Error('HTTP ' + res.status);
+                HOME_DATA = await res.json();
+                const nonEmpty = HOME_DATA && Object.values(HOME_DATA).some(v => Array.isArray(v) && v.length);
+                if (!nonEmpty) throw new Error('Пустая главная — повтор через секунду');
+                try {
+                    sessionStorage.setItem('mediaserver_home_cache', JSON.stringify(HOME_DATA));
+                    sessionStorage.setItem('mediaserver_home_cache_at', String(Date.now()));
+                } catch (e) { }
+                renderHome();
+            } catch (e) {
+                console.error(e);
+                $('#heroSkeleton').classList.add('hidden');
+                $('#homeError').classList.remove('hidden');
+                setTimeout(() => loadHome(true), 3000);
+            }
+        }
+
+        /* ============================================================
+           NAVIGATION: home / grid views, drawer, sidebar counts
+           ============================================================ */
+        function setActiveNav(key) {
+            $$('.side-link').forEach(a => a.classList.toggle('active', a.dataset.nav === key));
+        }
+        function goHome() {
+            if (location.pathname !== '/') history.pushState({}, '', '/');
+            currentGridType = null;
+            stopSearchUpdates();
+            clearSearch();
+            hideTitlePageSilently();
+            setActiveNav('home');
+            closeDrawer();
+            window.scrollTo({ top: 0 });
+            if (!HOME_DATA) loadHome();
+        }
+        function openDrawer() {
+            $('#sidebar').classList.remove('-translate-x-full');
+            $('#drawerOverlay').classList.remove('hidden');
+            $('#btnDrawer').setAttribute('aria-expanded', 'true');
+        }
+        function closeDrawer() {
+            $('#sidebar').classList.add('-translate-x-full');
+            $('#drawerOverlay').classList.add('hidden');
+            $('#btnDrawer').setAttribute('aria-expanded', 'false');
+        }
+
+        const LIBRARY_META = {
+            favorites: { title: 'Избранное', empty: 'Вы пока ничего не добавили в избранное.' },
+            watching: { title: 'Смотрю', empty: 'Список того, что вы сейчас смотрите, пуст.' },
+            planned: { title: 'Буду смотреть', empty: 'Отметьте тайтлы, которые хотите посмотреть позже.' },
+            watched: { title: 'Просмотрено', empty: 'Здесь появятся тайтлы, которые вы отметите как просмотренные.' },
+            history: { title: 'История просмотров', empty: 'Вы ещё ничего не открывали.' },
+        };
+        function libraryItems(type) {
+            if (type === 'history') return recentlyViewed || [];
+            return Object.values(libraryState[type] || {}).sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0)).map(x => x.item).filter(Boolean);
+        }
+        function updateSidebarCounts() {
+            $('#countFavorites').textContent = Object.keys(libraryState.favorites || {}).length || '';
+            $('#countWatching').textContent = Object.keys(libraryState.watching || {}).length || '';
+            $('#countPlanned').textContent = Object.keys(libraryState.planned || {}).length || '';
+            $('#countWatched').textContent = Object.keys(libraryState.watched || {}).length || '';
+        }
+        function openLibrary(type) {
+            stopSearchUpdates();
+            currentGridType = type;
+            leaveTitleIfNeeded(type);          // если открыт тайтл — корректно закрываем и сбрасываем URL
+            closeDrawer();
+            clearSearch();
+            const meta = LIBRARY_META[type];
+            $('#homeView').classList.add('hidden');
+            $('#gridView').classList.remove('hidden');
+            $('#gridLoading').classList.add('hidden');
+            setActiveNav(type);
+            $('#gridTitle').textContent = meta.title;
+            const items = libraryItems(type);
+            $('#gridSubtitle').textContent = items.length ? `${items.length} ${pluralTitles(items.length)}` : '';
+            renderGrid(items, { removable: type === 'history', emptyText: meta.empty });
+            window.scrollTo(0, 0);
+        }
+        function pluralTitles(n) {
+            const mod10 = n % 10, mod100 = n % 100;
+            if (mod10 === 1 && mod100 !== 11) return 'тайтл';
+            if ([2, 3, 4].includes(mod10) && ![12, 13, 14].includes(mod100)) return 'тайтла';
+            return 'тайтлов';
+        }
+        function renderGrid(items, opts) {
+            opts = opts || {};
+            const grid = $('#gridGrid');
+            if (!items.length) {
+                grid.innerHTML = '';
+                $('#gridEmptyText').textContent = opts.emptyText || 'Ничего не найдено.';
+                $('#gridEmpty').classList.remove('hidden');
+                return;
+            }
+            $('#gridEmpty').classList.add('hidden');
+            grid.innerHTML = items.map(it => renderCard(it, { removable: !!opts.removable })).join('');
+        }
+        function removeHistory(key) {
+            const target = recentlyViewed.find(x => itemKey(x) === key);
+            recentlyViewed = recentlyViewed.filter(x => itemKey(x) !== key);
+            saveRecent();
+            markDeleted('history', key);
+            if (currentGridType === 'history') openLibrary('history');
+            sendAccountAction('history_remove', { key, item: target || {} });
+        }
+        function refreshVisibleLibrary() {
+            updateSidebarCounts();
+            if (!titleOpen && currentGridType && LIBRARY_META[currentGridType]) openLibrary(currentGridType);
+            if (currentItem) updateTitleModalActions();
+            if (window._heroKey) updateHeroFavBtn();
+        }
+
+        /* ============================================================
+           SEARCH
+           ============================================================ */
+        function clearSearch() {
+            $('#searchInput').value = '';
+            $('#searchClearBtn').classList.add('hidden');
+            hideSearchDropdown();
+        }
+        function hideSearchDropdown() {
+            $('#searchDropdown').classList.add('hidden');
+            $('#searchInput').setAttribute('aria-expanded', 'false');
+        }
+        function onSearchInput(e) {
+            const q = e.target.value.trim();
+            $('#searchClearBtn').classList.toggle('hidden', !q);
+            clearTimeout(searchDebounceTimer);
+            if (!q) { hideSearchDropdown(); return; }
+            searchDebounceTimer = setTimeout(() => runSearch(q), 350);
+        }
+        async function runSearch(q, quiet) {
+            const reqId = ++searchRequestId;
+            const dd = $('#searchDropdown');
+            const inGridView = currentGridType === 'search';
+            if (!quiet && !inGridView) {
+                dd.innerHTML = searchDropdownSkeletonHTML();  // <-- заменено на скелетон
+                dd.classList.remove('hidden');
+                $('#searchInput').setAttribute('aria-expanded', 'true');
+            }
+            if (inGridView && !(window._lastSearchResults || []).length) {
+                $('#gridGrid').classList.add('hidden');
+                $('#gridEmpty').classList.add('hidden');
+                $('#gridLoading').innerHTML = gridSkeletonHTML(4);  // <-- заменено на скелетон
+                $('#gridLoading').classList.remove('hidden');
+            }
+            try {
+                const res = await fetch(`/api/search/global?q=${encodeURIComponent(q)}`);
+                if (reqId !== searchRequestId) return;
+                if (!res.ok) throw new Error('HTTP ' + res.status);
+                const data = await res.json();
+                if (reqId !== searchRequestId) return;
+                window._lastSearchResults = data;
+                window._lastSearchQuery = q;
+                $('#gridLoading').classList.add('hidden');
+                $('#gridGrid').classList.remove('hidden');
+                if (currentGridType === 'search') {
+                    hideSearchDropdown();
+                    $('#gridSubtitle').textContent = `«${q}» · найдено ${data.length}`;
+                    renderGrid(data, { emptyText: 'Ничего не найдено.' });
+                } else {
+                    renderSearchDropdown(data, q);
+                    if (!quiet && data.length) {
+                        setTimeout(() => {
+                            if (reqId === searchRequestId && $('#searchInput').value.trim() === q && currentGridType !== 'search') runSearch(q, true);
+                        }, 3500);
+                    }
+                }
+            } catch (e) {
+                if (reqId !== searchRequestId) return;
+                $('#gridLoading').classList.add('hidden');
+                if (!quiet && currentGridType !== 'search') {
+                    dd.innerHTML = `<div class="text-muted text-sm px-3 py-4">Ошибка поиска. Попробуйте ещё раз.</div>`;
+                }
+            }
+        }
+        function renderSearchDropdown(items, q) {
+            const dd = $('#searchDropdown');
+            if (!items.length) {
+                dd.innerHTML = `<div class="text-muted text-sm px-3 py-4">Ничего не найдено по запросу «${escapeHtml(q)}».</div>`;
+                return;
+            }
+            const top = items.slice(0, 8);
+            dd.innerHTML = top.map(it => {
+                const key = registerItem(it);
+                return `
+    <a role="option" href="${escapeAttr(titleHref(it))}"
+       onclick="hideSearchDropdown(); return handleCardActivate(event, '${escapeAttr(key)}')"
+       class="w-full flex items-center gap-3 p-2 rounded-xl hover:bg-white/5 text-left transition">
+      <img src="${img(it.poster) || placeholderSvg(80, 120)}" class="w-11 h-16 object-cover rounded-lg bg-surface2 shrink-0" loading="lazy" onerror="this.onerror=null;this.src=placeholderSvg(80,120)">
+      <span class="min-w-0 flex-1">
+        <span class="block text-sm font-medium text-ink line-clamp-1">${escapeHtml(it.title)}</span>
+        <span class="block text-xs text-faint mt-0.5">${escapeHtml(it.year || '')}${it.year && it.type ? ' · ' : ''}${escapeHtml(it.type || '')}</span>
+      </span>
+      <span class="shrink-0 text-faint">${icon('chevronRight')}</span>
+    </a>`;
+            }).join('') + (items.length > 8 ? `
+    <button onclick="showAllSearchResults('${escapeAttr(q)}')" class="w-full text-center text-xs font-medium text-goldHi hover:text-goldHi py-2.5 mt-1 border-t border-border">
+      Показать все результаты (${items.length})
+    </button>` : '');
+            window._lastSearchResults = items;
+        }
+        function showAllSearchResults(q) {
+            hideSearchDropdown();
+            stopSearchUpdates();
+            currentGridType = 'search';
+            leaveTitleIfNeeded('search');      // если открыт тайтл — закрываем, сбрасываем URL на '/'
+            $('#homeView').classList.add('hidden');
+            $('#gridView').classList.remove('hidden');
+            setActiveNav('');
+            $('#gridTitle').textContent = `Результаты поиска`;
+            const have = (window._lastSearchQuery === q) ? (window._lastSearchResults || []) : [];
+            window._lastSearchQuery = q;
+            window._lastSearchResults = have;
+            $('#gridSubtitle').textContent = `«${q}»`;
+            if (have.length) {
+                $('#gridLoading').classList.add('hidden');
+                $('#gridGrid').classList.remove('hidden');
+                renderGrid(have, { emptyText: 'Ничего не найдено.' });
+            } else {
+                $('#gridGrid').classList.add('hidden');
+                $('#gridEmpty').classList.add('hidden');
+                $('#gridLoading').innerHTML = gridSkeletonHTML(4);  // <-- заменено на скелетон
+                $('#gridLoading').classList.remove('hidden');
+                runSearch(q, true);
+            }
+            window.scrollTo(0, 0);
+            startSearchUpdates(q);
+        }
+        let searchUpdatesTimer = null;
+        function stopSearchUpdates() {
+            if (searchUpdatesTimer) { clearInterval(searchUpdatesTimer); searchUpdatesTimer = null; }
+        }
+        function startSearchUpdates(q) {
+            stopSearchUpdates();
+            const startedAt = Date.now();
+            const tick = async () => {
+                if (Date.now() - startedAt > 120000 || currentGridType !== 'search') { stopSearchUpdates(); return; }
+                try {
+                    const known = (window._lastSearchResults || []).map(x => String(x.id || '')).filter(Boolean).join(',');
+                    const res = await fetch(`/api/search/global/updates?q=${encodeURIComponent(q)}&known=${encodeURIComponent(known)}`);
+                    if (!res.ok) return;
+                    const fresh = await res.json();
+                    if (Array.isArray(fresh) && fresh.length && currentGridType === 'search') {
+                        const knownIds = new Set((window._lastSearchResults || []).map(x => String(x.id || '')));
+                        const add = fresh.filter(x => !knownIds.has(String(x.id || '')));
+                        if (!add.length) return;
+                        add.forEach(it => registerItem(it));
+                        window._lastSearchResults = [...(window._lastSearchResults || []), ...add];
+                        $('#gridSubtitle').textContent = `«${q}» · найдено ${window._lastSearchResults.length}`;
+                        renderGrid(window._lastSearchResults, { emptyText: 'Ничего не найдено.' });
+                        $('#gridLoading').classList.add('hidden');
+                    }
+                } catch (e) { /* тихо */ }
+            };
+            searchUpdatesTimer = setInterval(tick, 4000);
+        }
+
+        /* ============================================================
+           TITLE PAGE CONTENT
+           ============================================================ */
+        function rememberRecentlyViewed(it) {
+            if (!it || !it.title) return;
+            const key = itemKey(it);
+            recentlyViewed = recentlyViewed.filter(x => itemKey(x) !== key);
+            recentlyViewed.unshift({ ...it, historyUpdatedAt: Date.now() });
+            recentlyViewed = recentlyViewed.slice(0, 50);
+            saveRecent();
+            updateSidebarCounts();
+            sendAccountAction('history_add', { key, item: it });
+        }
+
+        async function openTitleModal(it) {
+            const reqId = ++titlePageRequestId;
+            currentItem = JSON.parse(JSON.stringify(it));
+            destroyPlayer();
+            showTitleView();
+            $('#titleModalBody').innerHTML = titleSkeletonHTML();  // <-- заменено на скелетон
+
+            rememberRecentlyViewed(currentItem);
+            let srcs = currentItem.sources || {};
+            const hasRealPlayer = !!(
+                (srcs.kodik && srcs.kodik.link) ||
+                (srcs.anilibria && (srcs.anilibria.alias || srcs.anilibria.id)) ||
+                (srcs.kinobox && srcs.kinobox.kinopoiskId)
+            );
+            if (!hasRealPlayer) {
+                const resolved = await fetchPlayableSources(currentItem);
+                if (reqId !== titlePageRequestId) return;
+                if (resolved) {
+                    if (resolved.sources) { currentItem.sources = { ...(currentItem.sources || {}), ...resolved.sources }; srcs = currentItem.sources; }
+                    if (resolved.kinopoiskId) { currentItem.kinopoiskId = resolved.kinopoiskId; currentItem.kinopoiskIdTrusted = !!resolved.kinopoiskIdTrusted; }
+                }
+            }
+            rememberRecentlyViewed(currentItem);
+
+            if (srcs.kinobox === true || (srcs.kinobox && !srcs.kinobox.kinopoiskId && !currentItem.kinopoiskIdTrusted)) {
+                const resolvedId = await resolveKinopoiskId(currentItem.title, currentItem.year, currentItem.type);
+                if (reqId !== titlePageRequestId) return;
+                if (resolvedId) { currentItem.kinopoiskId = resolvedId; srcs.kinobox = { kinopoiskId: resolvedId }; }
+                else if (srcs.kinobox === true) delete srcs.kinobox;
+            }
+
+            // Тайтл открыли по /t/... (например, из ленты TMDB), но KP-ID подтянулся —
+            // тихо меняем адрес на красивый /film|series|anime/<id>/ без записи в историю.
+            if (currentItem.kinopoiskId && /^\/t\//.test(location.pathname)) {
+                try { history.replaceState({ t: itemKey(currentItem) }, '', titleHref(currentItem)); } catch (e) { }
+            }
+
+            const playerButtons = [];
+            if (srcs.kinobox) playerButtons.push({ key: 'kinobox', label: 'Kinobox', icon: 'clapper' });
+            if (srcs.kodik) playerButtons.push({ key: 'kodik', label: 'Kodik', icon: 'layers' });
+            if (srcs.anilibria) playerButtons.push({ key: 'anilibria', label: 'Anilibria', icon: 'sparkles' });
+            currentPlayerButtons = playerButtons;
+
+            if (reqId !== titlePageRequestId) return;
+            renderTitleModalBody(currentItem, playerButtons);
+
+            if (playerButtons.length) switchPlayer(playerButtons[0].key);
+            if (currentItem.kinopoiskId) loadKpExtra(currentItem.kinopoiskId);
+            else $('#extraInfo') && ($('#extraInfo').innerHTML = '<p class="text-faint text-sm">Данные Кинопоиска недоступны.</p>');
+        }
+
+        function renderTitleModalBody(it, playerButtons) {
+            const genres = (it.genres || []).map(g => {
+                const name = typeof g === 'string' ? g : (g.genre || g.name || '');
+                return name ? `<span class="bg-white/5 border border-border px-2.5 py-1 rounded-full text-xs text-muted">${escapeHtml(name)}</span>` : '';
+            }).join('');
+
+            $('#titleModalBody').innerHTML = `
+  <div class="relative h-64 md:h-80 overflow-hidden rounded-2xl">
+    <img src="${img(it.cover || it.poster) || placeholderSvg(1280, 480)}" class="w-full h-full object-cover opacity-40 scale-105" onerror="this.style.display='none'">
+    <div class="absolute inset-0 bg-gradient-to-t from-bg via-bg/60 to-transparent"></div>
+    <div class="absolute inset-0 bg-gradient-to-b from-bg/70 via-transparent to-transparent"></div>
+  </div>
+  <div class="-mt-16 md:-mt-20 relative pb-2">
+    <div class="flex gap-5 items-end">
+      <img src="${img(it.poster) || placeholderSvg(300, 450)}" class="w-24 md:w-36 rounded-xl shadow-pop ring-1 ring-white/10 hidden sm:block shrink-0" onerror="this.onerror=null;this.src=placeholderSvg(300,450)">
+      <div class="min-w-0">
+        <h1 id="titleModalHeading" class="font-display uppercase text-2xl md:text-4xl leading-tight text-ink">${escapeHtml(it.title)}</h1>
+        <div class="flex flex-wrap items-center gap-2 mt-2 text-xs text-muted">
+          ${it.year ? `<span class="bg-white/10 px-2.5 py-1 rounded-lg">${escapeHtml(it.year)}</span>` : ''}
+          ${it.type ? `<span class="bg-white/10 px-2.5 py-1 rounded-lg uppercase tracking-wide">${escapeHtml(it.type)}</span>` : ''}
+        </div>
+      </div>
+    </div>
+  </div>
+  <div>
+    <div id="titleRatings" class="flex flex-wrap gap-1.5 mt-3">${ratingBadgesHtml(it) || '<span class="text-faint text-xs">Рейтинг недоступен</span>'}</div>
+    <div class="flex flex-wrap gap-2 mt-4">
+      <button id="favBtn" onclick="toggleFavorite()" class="watch-toggle-btn btn-ghost h-10 px-4 rounded-xl text-sm flex items-center gap-2">${icon('heart')}<span>В избранное</span></button>
+      <button class="watch-toggle-btn btn-ghost h-10 px-4 rounded-xl text-sm flex items-center gap-2" data-status="watching" onclick="setWatchStatus('watching')">${icon('play')}<span>Смотрю</span></button>
+      <button class="watch-toggle-btn btn-ghost h-10 px-4 rounded-xl text-sm flex items-center gap-2" data-status="planned" onclick="setWatchStatus('planned')">${icon('bookmark')}<span>Буду смотреть</span></button>
+      <button class="watch-toggle-btn btn-ghost h-10 px-4 rounded-xl text-sm flex items-center gap-2" data-status="watched" onclick="setWatchStatus('watched')">${icon('check')}<span>Просмотрено</span></button>
+    </div>
+    <div class="flex flex-wrap gap-1.5 mt-4">${genres}</div>
+  </div>
+
+  <div class="py-6 grid grid-cols-1 lg:grid-cols-3 gap-7">
+    <div class="lg:col-span-2 min-w-0">
+      ${playerButtons.length ? `
+        <div class="mb-3 tab-scroll-x hide-scrollbar">
+          ${playerButtons.map((b, i) => `
+            <button onclick="switchPlayer('${b.key}')" id="btn_${b.key}" class="player-btn shrink-0 flex items-center gap-2 px-4 h-10 rounded-xl text-sm font-medium transition ${i === 0 ? 'btn-primary' : 'btn-ghost'}">
+              ${icon(b.icon)}${b.label}
+            </button>`).join('')}
+        </div>
+        <div id="kinoboxControls" class="hidden mb-3"></div>
+        <div id="playerContainer" class="player-frame mb-2"></div>
+        <div id="playerHint" class="mb-4"></div>
+        <div id="anilibriaControls" class="hidden mb-6"></div>
+      ` : `<div class="player-frame mb-6 flex flex-col items-center justify-center text-muted gap-2 px-6 text-center"><span class="text-faint">${icon('alert')}</span><span class="text-sm">Плееры для этого тайтла не найдены</span></div>`}
+
+      <div class="bg-white/[.03] rounded-2xl p-5 border border-border">
+        <h3 class="font-display uppercase text-sm tracking-wide text-goldHi mb-2">Описание</h3>
+        <p class="text-muted text-sm leading-relaxed">${escapeHtml(it.description) || 'Описание отсутствует.'}</p>
+      </div>
+    </div>
+    <div id="extraInfo" class="text-muted text-sm min-w-0">
+      <div class="h-4 w-24 skeleton rounded"></div>
+      <div class="space-y-2 mt-3">
+        <div class="h-3 w-full skeleton rounded"></div>
+        <div class="h-3 w-5/6 skeleton rounded"></div>
+      </div>
+    </div>
+  </div>`;
+            updateTitleModalActions();
+        }
+
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape') {
+                if (!$('#randomModal').classList.contains('hidden')) { closeRandomModal(); return; }
+                if (!$('#titleView').classList.contains('hidden')) titleBack();
+                else if (!$('#accountModal').classList.contains('hidden')) closeAccountModal();
+                else if (!$('#sidebar').classList.contains('-translate-x-full')) closeDrawer();
+            }
+        });
+
+        function updateTitleModalActions() {
+            const f = $('#favBtn');
+            if (!f || !currentItem) return;
+            const fav = isInLibrary('favorites', currentItem);
+            f.classList.toggle('is-active', fav);
+            f.querySelector('span').textContent = fav ? 'В избранном' : 'В избранное';
+            $$('.watch-toggle-btn[data-status]').forEach(b => {
+                b.classList.toggle('is-active', isInLibrary(b.dataset.status, currentItem));
+            });
+        }
+        function setLibraryStatus(type, it) {
+            if (!it) return;
+            const key = itemKey(it), now = Date.now();
+            if (!libraryState[type]) libraryState[type] = {};
+            const enable = !libraryState[type][key];
+            if (type === 'favorites') {
+                if (enable) { libraryState.favorites[key] = { item: JSON.parse(JSON.stringify(it)), updatedAt: now }; markUndeleted('library', key); }
+                else { delete libraryState.favorites[key]; markDeleted('library', key); }
+                saveLibrary(); refreshVisibleLibrary();
+                sendAccountAction('set_favorite', { key, item: it, value: enable });
+                return;
+            }
+            if (!['watching', 'planned', 'watched'].includes(type)) return;
+            ['watching', 'planned', 'watched'].forEach(k => { if (k !== type && libraryState[k] && libraryState[k][key]) delete libraryState[k][key]; });
+            if (enable) { libraryState[type][key] = { item: JSON.parse(JSON.stringify(it)), updatedAt: now }; markUndeleted('library', key); }
+            else markDeleted('library', key);
+            saveLibrary(); refreshVisibleLibrary();
+            sendAccountAction('set_watch_status', { key, item: it, value: enable ? type : null });
+        }
+        function toggleFavorite() { setLibraryStatus('favorites', currentItem); }
+        function setWatchStatus(type) { setLibraryStatus(type, currentItem); toast(type === 'watching' ? 'Отмечено: смотрю' : type === 'planned' ? 'Добавлено в «Буду смотреть»' : 'Отмечено: просмотрено'); }
+
+        function markDeleted(bucket, key) {
+            deletedState[bucket] = deletedState[bucket] || {};
+            deletedState[bucket][key] = Date.now();
+            saveDeleted();
+        }
+        function markUndeleted(bucket, key) {
+            if (deletedState[bucket]) delete deletedState[bucket][key];
+            saveDeleted();
+        }
+        function saveLibrary() { try { localStorage.setItem('mediaserver_library', JSON.stringify(libraryState)); } catch (e) { } }
+        function saveRecent() { try { localStorage.setItem('mediaserver_recent', JSON.stringify(recentlyViewed)); } catch (e) { } }
+        function saveDeleted() { try { localStorage.setItem('mediaserver_deleted', JSON.stringify(deletedState)); } catch (e) { } }
+
+        /* ============================================================
+           RESOLVE SOURCES / KP ID
+           ============================================================ */
+        async function fetchPlayableSources(it) {
+            try {
+                const params = new URLSearchParams({ title: it.title || '', year: it.year || '', type: it.type || '', original_title: it.original_title || '' });
+                const res = await fetch(`/api/title/resolve-sources?${params.toString()}`);
+                if (!res.ok) return null;
+                return await res.json();
+            } catch (e) { return null; }
+        }
+        async function resolveKinopoiskId(title, year, type) {
+            try {
+                const params = new URLSearchParams({ title: title || '', year: year || '', type: type || '' });
+                const res = await fetch(`/api/kinopoisk/resolve?${params.toString()}`);
+                if (!res.ok) return '';
+                const d = await res.json();
+                return d.kinopoiskId || '';
+            } catch (e) { return ''; }
+        }
+
+        /* ===== Прогресс из встроенного плеера (kinobox) через postMessage ===== */
+        let kbProgLastTs = 0, kbProgEpNum = 1;
+        let kbLastTime = 0;                        // последняя известная позиция (для флаша при закрытии)
+        let kbActiveItemKey = '';                  // защита: не сохранить чужую позицию новому тайтлу
+        let kbGetSaveDone = false, kbGetSaveTimer = null;
+        let kbPendingSeek = null, kbSeekAttempts = 0, kbSeekLastTry = 0, kbHintShown = false;
+
+        function kbPlayerWins() {
+            const c = $('#playerContainer'), root = $('#kinobox-root');
+            if (!c || !root || !c.contains(root)) return [];
+            return Array.from(root.querySelectorAll('iframe'))
+                .map(f => { try { return f.contentWindow; } catch (e) { return null; } })
+                .filter(Boolean);
+        }
+
+        function kbSaveNow() {
+            if (!currentItem || !(kbLastTime > 10)) return;
+            if (kbActiveItemKey && itemKey(currentItem) !== kbActiveItemKey) { kbLastTime = 0; return; }
+            saveProgress(kbProgEpNum, kbLastTime, 0);
+        }
+        // Флашим позицию, если вкладку свернули/закрыли прямо во время просмотра
+        document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') kbSaveNow(); });
+        window.addEventListener('pagehide', () => kbSaveNow());
+
+        /* Команду перемотки шлём под несколькими именами — неизвестные плеер молча игнорирует */
+        function kbSendSeek(win, t) {
+            ['setTime', 'seek', 'time'].forEach(name => {
+                try { win.postMessage(JSON.stringify({ event: name, time: t }), '*'); } catch (e) { }
+            });
+        }
+
+        function kbTrySeek() {
+            if (!kbPendingSeek) return;
+            const now = Date.now();
+            if (now - kbSeekLastTry < 2000) return;
+            kbSeekLastTry = now;
+            if (++kbSeekAttempts > 25 && !kbHintShown) {       // автоперемотка не удалась — показываем кнопку
+                kbHintShown = true;
+                showKbResumeHint(kbPendingSeek.time);
+            }
+            if (kbSeekAttempts > 90) { kbPendingSeek = null; return; }
+            const t = kbPendingSeek.time;
+            setTimeout(() => kbPlayerWins().forEach(w => kbSendSeek(w, t)), 300);
+        }
+
+        function showKbResumeHint(t) {
+            const hint = $('#playerHint'); if (!hint) return;
+            const mm = Math.floor(t / 60), ss = String(Math.floor(t % 60)).padStart(2, '0');
+            hint.innerHTML = `<button class="btn-primary h-10 px-4 rounded-xl text-sm flex items-center gap-2 mb-2" onclick="kbManualResume(${t})">${icon('play')}<span>Продолжить с ${mm}:${ss}</span></button>`;
+        }
+        function kbManualResume(t) {
+            kbPendingSeek = { time: t }; kbSeekAttempts = 24; kbSeekLastTry = 0;
+            kbTrySeek();
+        }
+
+        window.addEventListener('message', (ev) => {
+            if (!currentItem) return;
+            const wins = kbPlayerWins();
+            if (!wins.length || !wins.includes(ev.source)) return;   // только от активного плеера
+            let d = ev.data;
+            if (typeof d === 'string') { try { d = JSON.parse(d); } catch (e) { return; } }
+            if (!d || typeof d !== 'object') return;
+
+            // ответ плеера на запрос его сохранения (даёт номер серии для сериалов)
+            if (d.event === 'getSave') {
+                kbGetSaveDone = true;
+                if (kbGetSaveTimer) { clearInterval(kbGetSaveTimer); kbGetSaveTimer = null; }
+                if (d.saveInfo && typeof d.saveInfo === 'object') {
+                    const si = d.saveInfo;
+                    const ep = Number(si.serial && si.serial.episode);
+                    const t = Number(si.time) || 0;
+                    if (Number.isFinite(ep) && ep > 0) { kbProgEpNum = ep; window._kbEpisode = ep; }
+                    if (t > 10) { kbLastTime = t; saveProgress(kbProgEpNum, t, 0); }
+                }
+                return;
+            }
+
+            if (typeof d.time !== 'number' || d.time < 0) return;
+
+            // контроль автоперемотки: сошлось — готово, нет — пробуем ещё
+            if (kbPendingSeek) {
+                if (Math.abs(d.time - kbPendingSeek.time) < 25) kbPendingSeek = null;
+                else kbTrySeek();
+            }
+
+            kbLastTime = d.time;
+            // ПАУЗА и ПЕРЕМОТКА сохраняем СРАЗУ (твой сценарий), остальное — раз в 10 сек
+            if (d.event === 'pause' || d.event === 'seek' || Date.now() - kbProgLastTs >= 10000) {
+                kbProgLastTs = Date.now();
+                kbSaveNow();
+            }
+        });
+
+        function startKbProgressCapture() {
+            stopKbProgressCapture();
+            const saved = getProgress(currentItem);
+            kbProgEpNum = (saved && Number(saved.episode)) || 1;
+            kbGetSaveDone = false;
+            kbSeekAttempts = 0; kbSeekLastTry = 0; kbHintShown = false;
+            kbActiveItemKey = itemKey(currentItem || {});
+            kbPendingSeek = (saved && Number(saved.time) > 30) ? { time: Number(saved.time) } : null;
+            let tries = 0;
+            kbGetSaveTimer = setInterval(() => {                 // спрашиваем плеер о его сохранении
+                if (++tries > 20 || kbGetSaveDone) { clearInterval(kbGetSaveTimer); kbGetSaveTimer = null; return; }
+                kbPlayerWins().forEach(w => { try { w.postMessage(JSON.stringify({ event: 'getSave' }), '*'); } catch (e) { } });
+            }, 1500);
+            // первые попытки автоперемотки по таймеру — пока видео ещё не начало слать события
+            const kick = setInterval(() => {
+                if (!kbPendingSeek || !$('#kinobox-root')) { clearInterval(kick); return; }
+                kbTrySeek();
+            }, 2500);
+            setTimeout(() => clearInterval(kick), 180000);
+        }
+        function stopKbProgressCapture() {
+            kbSaveNow();                                          // фиксируем позицию на момент закрытия
+            if (kbGetSaveTimer) { clearInterval(kbGetSaveTimer); kbGetSaveTimer = null; }
+            kbProgLastTs = 0; kbPendingSeek = null; kbLastTime = 0;
+        }
+
+
+        /* ============================================================
+           PLAYER: Kinobox / Kodik / Anilibria
+           Родное меню kinobox спрятано CSS'ом; наши кнопки Alloha/Turbo/
+           VeoVeo/Collaps программно кликают пункты этого меню — виджет сам
+           подменяет iframe, ничего не пересоздаётся.
+           ============================================================ */
+        const KINOBOX_SOURCES = [
+            { key: 'auto', label: 'Авто', icon: 'wand' },
+            { key: 'alloha', label: 'Alloha', icon: 'play' },
+            { key: 'veoveo', label: 'VeoVeo', icon: 'play' },
+            { key: 'turbo', label: 'Turbo', icon: 'wand' },
+            { key: 'collaps', label: 'Collaps', icon: 'layers' },
+        ];
+        function loadKinoboxScript() {
+            return new Promise(resolve => {
+                if (kinoboxLoaded) { resolve(); return; }
+                if (document.getElementById('kinobox-script')) {
+                    const check = setInterval(() => { if (window.kinobox) { clearInterval(check); kinoboxLoaded = true; resolve(); } }, 150);
+                    return;
+                }
+                const script = document.createElement('script');
+                script.id = 'kinobox-script';
+                script.src = 'https://fbphdplay.top/kinobox.js';
+                script.onload = () => { kinoboxLoaded = true; resolve(); };
+                script.onerror = () => resolve();
+                document.head.appendChild(script);
+            });
+        }
+        function renderKinoboxControls() {
+            const box = $('#kinoboxControls'); if (!box) return;
+            box.innerHTML = `
+    <div class="flex flex-wrap items-center gap-2 bg-white/[.03] border border-border rounded-2xl p-2.5">
+      <span class="text-xs text-faint mr-1 pl-1">Источник:</span>
+      ${KINOBOX_SOURCES.map(s => `<button class="btn-ghost text-xs font-semibold px-3 h-8 rounded-lg flex items-center gap-1.5 ${selectedKinoboxSource === s.key ? 'is-active' : ''}" onclick="selectKinoboxSource('${s.key}')">${icon(s.icon)}${s.label}</button>`).join('')}
+    </div>`;
+        }
+
+        function clickKinoboxMenuItem(source) {
+            clearTimeout(kbMenuPollTimer);
+            if (source === 'auto') return;
+            const label = (KINOBOX_SOURCES.find(s => s.key === source) || {}).label || source;
+            const startedAt = Date.now();
+            const attempt = () => {
+                const frame = $('#playerContainer'), root = $('#kinobox-root');
+                if (!frame || !root || !frame.contains(root)) return; // плеер уже закрыли/переключили
+                const items = Array.from(root.querySelectorAll('.kinobox_menu li'));
+                const wanted = '[' + source.toLowerCase() + ']';
+                const target = items.find(li => {
+                    const hay = ((li.getAttribute('title') || '') + ' ' + (li.textContent || '')).toLowerCase();
+                    return hay.includes(wanted);
+                });
+                if (target) { target.click(); return; }
+                if (Date.now() - startedAt < 10000) { kbMenuPollTimer = setTimeout(attempt, 400); return; }
+                if (items.length) toast(`У источника «${label}» нет переводов для этого тайтла`, 'error');
+            };
+            attempt();
+        }
+
+        function mountKinobox(afterInit) {
+            const container = $('#playerContainer');
+            const kb = currentItem && currentItem.sources ? currentItem.sources.kinobox : null;
+            if (!container) return;
+            if (!kb || !kb.kinopoiskId) {
+                container.innerHTML = `<div class="absolute inset-0 flex flex-col items-center justify-center text-muted p-6 gap-2 text-center"><span class="text-warn">${icon('alert')}</span><p class="text-sm font-semibold text-ink">Kinobox недоступен</p><p class="text-xs">Для этого тайтла не найден ID Кинопоиска.</p></div>`;
+                return;
+            }
+            container.innerHTML = '<div class="kinobox" id="kinobox-root"></div>';
+            loadKinoboxScript().then(() => {
+                if (!window.kinobox) return;
+                window.kinobox('#kinobox-root', {
+                    baseUrl: 'https://fbphdplay.top/',
+                    search: { kinopoisk: kb.kinopoiskId },
+                    notFoundMessage: 'Выбранный внутренний плеер не найден.'
+                });
+                startKbProgressCapture();
+                if (afterInit) setTimeout(afterInit, 50);
+            });
+            clearTimeout(kinoboxHintTimer);
+            kinoboxHintTimer = setTimeout(() => {
+                const hint = $('#playerHint');
+                if (hint) {
+                    const alt = currentPlayerButtons.filter(b => b.key !== 'kinobox');
+                    hint.innerHTML = `<div class="text-xs text-muted bg-white/5 border border-border rounded-xl p-3.5 flex gap-2">${icon('info')}<span>Если перевод долго не запускается — возможно, блокировщик рекламы обрывает загрузку плеера. Попробуйте отключить его для сайта или выбрать другой источник${alt.length ? ': ' + alt.map(b => b.label).join(', ') : ''}.</span></div>`;
+                }
+            }, 9000);
+        }
+
+        function selectKinoboxSource(source) {
+            selectedKinoboxSource = source;
+            localStorage.setItem('mediaserver_kinobox_source', source);
+            setTimeout(() => {                    // НЕ мутируем DOM прямо во время обработки клика
+                renderKinoboxControls();
+                const frame = $('#playerContainer'), root = $('#kinobox-root');
+                if (root && frame && frame.contains(root)) {
+                    clickKinoboxMenuItem(source); // kinobox открыт — мгновенный клик по пункту его меню
+                } else if (currentPlayerButtons.some(b => b.key === 'kinobox')) {
+                    switchPlayer('kinobox');      // вкладка не открыта — откроем, выбор применится сам
+                }
+            }, 0);
+        }
+
+        function switchPlayer(key) {
+            destroyPlayer();
+            clearTimeout(kinoboxHintTimer);
+            const hintEl = $('#playerHint'); if (hintEl) hintEl.innerHTML = '';
+
+            $$('.player-btn').forEach(b => { b.classList.remove('btn-primary'); b.classList.add('btn-ghost'); });
+            const btn = $(`#btn_${key}`);
+            if (btn) { btn.classList.remove('btn-ghost'); btn.classList.add('btn-primary'); }
+
+            const container = $('#playerContainer');
+            const controls = $('#anilibriaControls');
+            const kbControls = $('#kinoboxControls');
+            if (controls) { controls.classList.add('hidden'); controls.innerHTML = ''; }
+            if (kbControls) { kbControls.classList.toggle('hidden', key !== 'kinobox'); if (key === 'kinobox') renderKinoboxControls(); }
+            if (!currentItem || !container) return;
+            const srcs = currentItem.sources || {};
+
+            if (key === 'kinobox' && srcs.kinobox) {
+                mountKinobox(() => clickKinoboxMenuItem(selectedKinoboxSource));
+                return;
+            }
+
+            if (key === 'kodik' && srcs.kodik) {
+                const link = srcs.kodik.link;
+                if (link) {
+                    container.innerHTML = `<iframe src="${escapeAttr(link)}" allowfullscreen webkitallowfullscreen mozallowfullscreen allow="autoplay; encrypted-media; fullscreen *; picture-in-picture; web-share" referrerpolicy="no-referrer"></iframe>`;
+                } else {
+                    container.innerHTML = `<div class="absolute inset-0 flex items-center justify-center text-muted text-sm">Ссылка Kodik недоступна.</div>`;
+                }
+                return;
+            }
+
+            if (key === 'anilibria' && srcs.anilibria) {
+                container.innerHTML = `<video id="aniVideo" controls playsinline style="background:#000"></video>`;
+                if (controls) { controls.classList.remove('hidden'); controls.innerHTML = `<div class="flex items-center gap-2 text-muted text-sm"><span class="loader-spin loader-spin-sm"></span>Загрузка серий…</div>`; }
+                loadAnilibria(srcs.anilibria.alias || srcs.anilibria.id);
+                return;
+            }
+
+            container.innerHTML = `<div class="absolute inset-0 flex items-center justify-center text-muted text-sm">Плеер недоступен</div>`;
+        }
+
+        function destroyPlayer() {
+            stopKbProgressCapture();
+            if (hlsInstance) { hlsInstance.destroy(); hlsInstance = null; }
+            clearTimeout(kinoboxHintTimer);
+            clearTimeout(kbMenuPollTimer);
+            const c = $('#playerContainer'); if (c) c.innerHTML = '';
+        }
+
+        function progressKey(it) { return itemKey(it); }
+        function saveProgress(episode, time, duration) {
+            if (!currentItem || !Number.isFinite(time)) return;
+            const key = progressKey(currentItem);
+            const data = safeParse(localStorage.getItem('mediaserver_progress'), {});
+            data[key] = { episode: Number(episode) || 1, time: Math.max(0, Math.floor(time)), duration: Number.isFinite(duration) ? Math.floor(duration) : 0, updatedAt: Date.now() };
+            localStorage.setItem('mediaserver_progress', JSON.stringify(data));
+            sendAccountAction('progress_set', { key, item: currentItem, value: data[key] });
+        }
+        function getProgress(it) {
+            const data = safeParse(localStorage.getItem('mediaserver_progress'), {});
+            return data[progressKey(it)] || null;
+        }
+
+        async function loadAnilibria(aliasOrId) {
+            const controls = $('#anilibriaControls');
+            const video = $('#aniVideo');
+            try {
+                const res = await fetch(`/api/anilibria/release/${encodeURIComponent(aliasOrId)}`);
+                if (!res.ok) throw new Error('HTTP ' + res.status);
+                const data = await res.json();
+                const episodes = data.episodes || [];
+                if (!episodes.length) { controls.innerHTML = '<p class="text-muted text-sm">Серии не найдены.</p>'; return; }
+
+                controls.innerHTML = `
+      <div class="flex flex-wrap gap-3 items-center mb-2.5">
+        <label class="text-xs text-faint" for="aniEpSelect">Серия</label>
+        <select id="aniEpSelect" class="field-dark text-sm rounded-lg px-3 h-9 focus:outline-none">
+          ${episodes.map((ep, i) => `<option value="${i}">${ep.episode || i + 1} — ${escapeHtml(ep.name || 'Эпизод ' + (i + 1))}</option>`).join('')}
+        </select>
+        <label class="text-xs text-faint ml-2" for="aniQuality">Качество</label>
+        <select id="aniQuality" class="field-dark text-sm rounded-lg px-3 h-9 focus:outline-none">
+          <option value="hls_1080">1080p</option>
+          <option value="hls_720">720p</option>
+          <option value="hls_480">480p</option>
+        </select>
+      </div>
+      <p id="aniStatus" class="text-xs text-faint">Нажмите Play для воспроизведения</p>`;
+
+                const epSelect = $('#aniEpSelect'), qSelect = $('#aniQuality');
+                const savedProgress = getProgress(currentItem);
+                if (savedProgress && savedProgress.episode) {
+                    const idx = episodes.findIndex((ep, i) => Number(ep.episode || i + 1) === Number(savedProgress.episode));
+                    if (idx >= 0) epSelect.value = String(idx);
+                }
+                const savedVol = parseFloat(localStorage.getItem('mediaserver_volume') || '0.6');
+                video.volume = Number.isFinite(savedVol) ? savedVol : 0.6;
+                video.addEventListener('volumechange', () => localStorage.setItem('mediaserver_volume', video.volume));
+                video.addEventListener('timeupdate', () => {
+                    if (video.currentTime > 3) saveProgress(episodes[parseInt(epSelect.value, 10)]?.episode || (parseInt(epSelect.value, 10) + 1), video.currentTime, video.duration);
+                });
+                video.addEventListener('ended', () => {
+                    const idx = parseInt(epSelect.value, 10);
+                    if (idx < episodes.length - 1) { epSelect.value = idx + 1; play(); $('#aniStatus').textContent = `Автопереход к серии ${idx + 2}`; }
+                    else $('#aniStatus').textContent = 'Все серии просмотрены';
+                });
+                function play() {
+                    const idx = parseInt(epSelect.value, 10), q = qSelect.value, ep = episodes[idx];
+                    const streamUrl = ep[q] || ep.hls_720 || ep.hls_480 || '';
+                    if (!streamUrl) { $('#aniStatus').textContent = 'Поток не найден'; return; }
+                    if (hlsInstance) { hlsInstance.destroy(); hlsInstance = null; }
+                    $('#aniStatus').textContent = 'Загрузка потока…';
+                    if (window.Hls && Hls.isSupported()) {
+                        hlsInstance = new Hls({ maxBufferLength: 30, maxMaxBufferLength: 60 });
+                        hlsInstance.loadSource(streamUrl);
+                        hlsInstance.attachMedia(video);
+                        hlsInstance.on(Hls.Events.MANIFEST_PARSED, () => {
+                            const saved = getProgress(currentItem);
+                            const epNum = ep.episode || idx + 1;
+                            if (saved && Number(saved.episode) === Number(epNum) && saved.time > 5 && saved.time < (video.duration || Infinity) - 5) video.currentTime = saved.time;
+                            $('#aniStatus').textContent = `Серия ${epNum} · ${q.replace('hls_', '')}p`;
+                        });
+                    } else if (video.canPlayType('application/vnd.apple.mpegurl')) {
+                        video.src = streamUrl;
+                    } else {
+                        $('#aniStatus').textContent = 'Браузер не поддерживает HLS.';
+                    }
+                }
+                epSelect.addEventListener('change', play);
+                qSelect.addEventListener('change', play);
+                play();
+            } catch (e) {
+                console.error(e);
+                controls.innerHTML = '<p class="text-marqueeHi text-sm">Ошибка загрузки Anilibria.</p>';
+            }
+        }
+
+        /* ============================================================
+       СЛУЧАЙНЫЙ ТАЙТЛ (каталог + автопополнение на сервере).
+       Чипсы типов и кнопки действий перенесены ВНИЗ, под карточку,
+       и ужаты: раньше блок сверху съедал высоту модалки.
+       ============================================================ */
+        const RANDOM_TYPE_LABELS = [
+            ['movie', 'Фильмы'], ['series', 'Сериалы'], ['anime', 'Аниме'], ['cartoon', 'Мульты'],
+        ];
+        let randomTypes = new Set(RANDOM_TYPE_LABELS.map(x => x[0]));
+        let randomExcludeId = '';
+
+        function randomChipsHtml() {
+            return `<div class="flex flex-wrap items-center gap-1.5">` +
+                RANDOM_TYPE_LABELS.map(([k, label]) =>
+                    `<button onclick="toggleRandomType('${k}')" class="btn-ghost text-xs font-semibold px-2.5 h-7 rounded-lg ${randomTypes.has(k) ? 'is-active' : ''}">${label}</button>`
+                ).join('') +
+                `<button onclick="resetRandomTypes()" class="text-[11px] text-faint hover:text-ink px-1.5 py-1">все</button></div>`;
+        }
+        function resetRandomTypes() {
+            randomTypes = new Set(RANDOM_TYPE_LABELS.map(x => x[0]));
+            loadRandom();
+        }
+
+        function openRandomModal() {
+            $('#randomModal').classList.remove('hidden');
+            document.body.style.overflow = 'hidden';
+            loadRandom();
+        }
+        function closeRandomModal() {
+            $('#randomModal').classList.add('hidden');
+            document.body.style.overflow = '';
+        }
+
+        async function loadRandom() {
+            $('#randomBody').innerHTML = `
+    <div class="mb-4">
+      ${randomChipsHtml()}
+    </div>
+    <div id="randomCard" class="flex items-center justify-center min-h-[220px]">
+      <span class="loader-spin"></span>
+    </div>
+    <div id="randomActions" class="mt-3 flex items-center justify-end gap-2"></div>`;
+            await fetchRandom();
+        }
+        function toggleRandomType(k) {
+            randomTypes.has(k) ? randomTypes.delete(k) : randomTypes.add(k);
+            loadRandom();
+        }
+        async function fetchRandom() {
+            const card = $('#randomCard'), actions = $('#randomActions');
+            if (!card || !actions) return;
+            if (!randomTypes.size) {
+                card.innerHTML = `<p class="text-muted text-sm text-center">Выбери хотя бы один тип.</p>`;
+                actions.innerHTML = '';
+                return;
+            }
+            card.innerHTML = `<span class="loader-spin"></span>`;
+            actions.innerHTML = '';
+            try {
+                const p = new URLSearchParams();
+                if (randomExcludeId) p.set('exclude', randomExcludeId);
+                p.set('types', Array.from(randomTypes).join(','));
+                const res = await fetch(`/api/random?${p}`, { cache: 'no-store' });
+                const it = await res.json();
+                if (!it || !it.title) throw new Error('empty');
+                randomExcludeId = it.id || '';
+                registerItem(it);
+                const genres = (it.genres || []).slice(0, 4)
+                    .map(g => typeof g === 'string' ? g : (g.name || '')).filter(Boolean).join(' · ');
+                card.innerHTML = `
+      <div class="flex gap-4 text-left">
+        <img src="${img(it.poster) || placeholderSvg(200, 300)}" class="w-28 rounded-xl ring-1 ring-white/10 shrink-0" onerror="this.onerror=null;this.src=placeholderSvg(200,300)">
+        <div class="min-w-0">
+          <p class="font-display uppercase text-base md:text-lg leading-tight text-ink">${escapeHtml(it.title)}</p>
+          <div class="flex flex-wrap items-center gap-2 mt-1.5 text-xs text-muted">
+            ${it.year ? `<span class="bg-white/10 px-2 py-0.5 rounded-md">${escapeHtml(it.year)}</span>` : ''}
+            ${it.type ? `<span class="bg-white/10 px-2 py-0.5 rounded-md">${escapeHtml(it.type)}</span>` : ''}
+          </div>
+          ${ratingBadgesHtml(it) ? `<div class="flex flex-wrap gap-1.5 mt-2">${ratingBadgesHtml(it)}</div>` : ''}
+          ${genres ? `<p class="text-[11px] text-faint mt-2">${escapeHtml(genres)}</p>` : ''}
+          <p class="text-muted text-sm leading-relaxed mt-3 line-clamp-4">${escapeHtml(it.description) || 'Описание отсутствует.'}</p>
+        </div>
+      </div>`;
+                actions.innerHTML = `
+      <button onclick="loadRandom()" class="btn-ghost h-9 px-3.5 rounded-xl text-sm flex items-center gap-2">${icon('wand')}<span>Другой тайтл</span></button>
+      <button onclick="openRandomNow('${escapeAttr(itemKey(it))}')" class="btn-primary h-9 px-5 rounded-xl text-sm flex items-center gap-2">${icon('play')}<span>Открыть</span></button>`;
+            } catch (e) {
+                card.innerHTML = `<p class="text-muted text-sm text-center leading-relaxed">Здесь пока пусто.<br>Каталог наполняется сам — попробуй ещё раз через несколько секунд<br>или поищи что-нибудь через поиск.</p>`;
+            }
+        }
+        function openRandomNow(key) {
+            closeRandomModal();
+            navigateToTitle(key);
+        }
+
+        /* ============================================================
+           KINOPOISK EXTRAS: trailer / staff / similar
+           ============================================================ */
+        function extractYT(url) {
+            if (!url) return null;
+            try {
+                const u = new URL(url);
+                if (u.hostname.includes('youtu.be')) return u.pathname.slice(1).split('?')[0];
+                return u.searchParams.get('v') || u.pathname.split('/').pop();
+            } catch (e) { return null; }
+        }
+        function openSimilar(filmId) { navigateToTitle('kp:' + filmId); }
+
+        async function loadKpExtra(kpId) {
+            const box = $('#extraInfo'); if (!box) return;
+            const reqId = ++extraRequestId;
+            try {
+                const res = await fetch(`/api/kinopoisk/details/${encodeURIComponent(kpId)}`);
+                if (!res.ok) throw new Error('HTTP ' + res.status);
+                const d = await res.json();
+                if (reqId !== extraRequestId || !currentItem || currentItem.kinopoiskId !== kpId) return;
+
+                const ratingBox = $('#titleRatings');
+                if (ratingBox) {
+                    currentItem.rating_kp = d.rating_kp;
+                    currentItem.rating_imdb = d.rating_imdb;
+                    ratingBox.innerHTML = ratingBadgesHtml(currentItem) || '<span class="text-faint text-xs">Рейтинг недоступен</span>';
+                }
+
+                let html = '';
+                if (d.trailers && d.trailers.length) {
+                    const yt = extractYT(d.trailers[0].url);
+                    if (yt) html += `
+        <div class="mb-6">
+          <h4 class="font-display uppercase text-sm tracking-wide text-goldHi mb-2.5">Трейлер</h4>
+          <div class="player-frame"><iframe src="https://www.youtube.com/embed/${escapeAttr(yt)}" allowfullscreen></iframe></div>
+        </div>`;
+                }
+                if (d.staff && d.staff.length) {
+                    html += `
+      <div class="mb-6">
+        <h4 class="font-display uppercase text-sm tracking-wide text-goldHi mb-2.5 flex items-center justify-between">
+          <span class="flex items-center gap-1.5">${icon('users')}Актёры</span>
+        </h4>
+        <div class="flex gap-3 overflow-x-auto hide-scrollbar pb-1">
+          ${d.staff.slice(0, 18).map(p => `
+            <div class="shrink-0 w-16 text-center">
+              <img src="${img(p.poster) || placeholderSvg(80, 80)}" class="w-14 h-14 rounded-full object-cover mx-auto mb-1 ring-1 ring-white/10" onerror="this.onerror=null;this.src=placeholderSvg(80,80)">
+              <p class="text-[10.5px] text-muted line-clamp-2 leading-tight">${escapeHtml(p.nameRu || p.nameEn || '')}</p>
+            </div>`).join('')}
+        </div>
+      </div>`;
+                }
+                if (d.similars && d.similars.length) {
+                    html += `
+      <div>
+        <h4 class="font-display uppercase text-sm tracking-wide text-goldHi mb-2.5 flex items-center gap-1.5">${icon('film')}Похожие</h4>
+        <div class="grid grid-cols-3 gap-2.5">
+          ${d.similars.slice(0, 9).map(s => `
+            <button class="text-left group" onclick="openSimilar('${s.filmId}')">
+              <div class="aspect-[2/3] rounded-lg overflow-hidden bg-surface2 ring-1 ring-white/5 group-hover:ring-marquee/60 transition">
+                <img src="${img(s.poster) || placeholderSvg(200, 300)}" class="w-full h-full object-cover" onerror="this.onerror=null;this.src=placeholderSvg(200,300)">
+              </div>
+              <p class="text-[11px] text-muted mt-1 line-clamp-2 group-hover:text-ink transition">${escapeHtml(s.nameRu || '')}</p>
+            </button>`).join('')}
+        </div>
+      </div>`;
+                }
+                box.innerHTML = html || '<p class="text-faint text-sm">Дополнительных данных нет.</p>';
+            } catch (e) {
+                if (reqId === extraRequestId && currentItem && currentItem.kinopoiskId === kpId) {
+                    box.innerHTML = '<p class="text-marqueeHi text-sm">Ошибка загрузки.</p>';
+                }
+            }
+        }
+
+        /* ============================================================
+           ACCOUNT: auth, sync, polling
+           ============================================================ */
+        function openAccountModal() { $('#accountModal').classList.remove('hidden'); document.body.style.overflow = 'hidden'; updateAccountModal(); }
+        function closeAccountModal() { $('#accountModal').classList.add('hidden'); document.body.style.overflow = ''; }
+        function setAccountMode(mode) {
+            accountMode = mode;
+            $('#loginTab').classList.toggle('btn-primary', mode === 'login');
+            $('#loginTab').classList.toggle('btn-ghost', mode !== 'login');
+            $('#registerTab').classList.toggle('btn-primary', mode === 'register');
+            $('#registerTab').classList.toggle('btn-ghost', mode !== 'register');
+            $('#accountSubmitText').textContent = mode === 'login' ? 'Войти' : 'Создать аккаунт';
+            $('#accountPassword').autocomplete = mode === 'login' ? 'current-password' : 'new-password';
+            $('#accountError').classList.add('hidden');
+        }
+        function initials(name) { return (name || '?').slice(0, 2).toUpperCase(); }
+        function updateAccountModal() {
+            $('#accountAuth').classList.toggle('hidden', !!accountUser);
+            $('#accountLoggedIn').classList.toggle('hidden', !accountUser);
+            if (accountUser) {
+                $('#accountUsername').textContent = accountUser.username;
+                $('#accountBigAvatar').textContent = initials(accountUser.username);
+                $('#statFavorites').textContent = Object.keys(libraryState.favorites || {}).length;
+                $('#statHistory').textContent = (recentlyViewed || []).length;
+            }
+            const headerInit = $('#accountAvatarInit'), headerGuest = $('#accountIconGuest');
+            const sideInit = $('#sideAvatarInit'), sideGuest = $('#sideIconGuest');
+            if (accountUser) {
+                headerInit.textContent = initials(accountUser.username); headerInit.classList.remove('hidden'); headerGuest.classList.add('hidden');
+                sideInit.textContent = initials(accountUser.username); sideInit.classList.remove('hidden'); sideInit.classList.add('flex'); sideGuest.classList.add('hidden');
+                $('#sideAccountLabel').textContent = accountUser.username;
+            } else {
+                headerInit.classList.add('hidden'); headerGuest.classList.remove('hidden');
+                sideInit.classList.add('hidden'); sideGuest.classList.remove('hidden');
+                $('#sideAccountLabel').textContent = 'Вход в аккаунт';
+            }
+        }
+        function localProgressState() { return safeParse(localStorage.getItem('mediaserver_progress'), {}); }
+
+        function applyAccountState(d) {
+            if (!d) return;
+            if (d.library) libraryState = d.library;
+            if (d.history) recentlyViewed = d.history;
+            if (d.progress) localStorage.setItem('mediaserver_progress', JSON.stringify(d.progress));
+            if (d.deleted) deletedState = d.deleted;
+            if (Number.isFinite(Number(d.revision))) accountRevision = Number(d.revision);
+            saveLibrary(); saveRecent(); saveDeleted();
+            refreshVisibleLibrary();
+            updateAccountModal();
+        }
+        function sendAccountAction(action, payload) {
+            payload = payload || {};
+            if (!accountUser) return Promise.resolve();
+            accountPendingActions++;
+            const run = async () => {
+                try {
+                    const res = await fetch('/api/account/action', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action, ...payload }) });
+                    if (!res.ok) throw new Error(await res.text());
+                    applyAccountState(await res.json());
+                } catch (e) {
+                    console.warn('Account action failed', e);
+                    await fetchAccountState(true);
+                } finally { accountPendingActions = Math.max(0, accountPendingActions - 1); }
+            };
+            accountActionQueue = accountActionQueue.then(run, run);
+            return accountActionQueue;
+        }
+        async function fetchAccountState(force) {
+            if (!accountUser || (accountPendingActions && !force)) return;
+            try {
+                const res = await fetch(`/api/account/state?since=${accountRevision}`, { cache: 'no-store' });
+                if (res.status === 304) return;
+                if (!res.ok) return;
+                applyAccountState(await res.json());
+            } catch (e) { console.warn('Account state poll failed', e); }
+        }
+        function startAccountPolling() { clearInterval(accountPollTimer); accountPollTimer = setInterval(() => fetchAccountState(false), 2500); }
+        function stopAccountPolling() { clearInterval(accountPollTimer); accountPollTimer = null; }
+
+        async function submitAccount(e) {
+            e.preventDefault();
+            const error = $('#accountError'); error.classList.add('hidden');
+            const login = $('#accountLogin').value.trim();
+            const password = $('#accountPassword').value;
+            const submitBtn = $('#accountSubmit');
+            $('#accountSubmitText').classList.add('opacity-0');
+            $('#accountSubmitLoader').classList.remove('hidden');
+            submitBtn.disabled = true;
+            try {
+                const res = await fetch(`/api/account/${accountMode}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username: login, password, code: ($('#accountCode')?.value || '').trim() }) });
+                const data = await res.json();
+                if (!res.ok) throw new Error(data.detail || 'Ошибка');
+                accountUser = data.user;
+                const boot = await fetch('/api/account/bootstrap', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ library: libraryState, history: recentlyViewed, progress: localProgressState() }) });
+                if (boot.ok) applyAccountState(await boot.json());
+                accountRevision = -1;
+                const state = await fetch('/api/account/state?since=-1', { cache: 'no-store' });
+                if (state.ok) applyAccountState(await state.json());
+                startAccountPolling();
+                updateAccountModal();
+                toast('Вы вошли в аккаунт «' + accountUser.username + '»');
+                setTimeout(closeAccountModal, 400);
+            } catch (err) {
+                error.textContent = err.message || 'Не удалось выполнить запрос';
+                error.classList.remove('hidden');
+            } finally {
+                $('#accountSubmitText').classList.remove('opacity-0');
+                $('#accountSubmitLoader').classList.add('hidden');
+                submitBtn.disabled = false;
+            }
+        }
+        async function logoutAccount() {
+            try { await fetch('/api/account/logout', { method: 'POST' }); } catch (e) { }
+            accountUser = null; accountRevision = 0; stopAccountPolling();
+            updateAccountModal();
+            toast('Вы вышли из аккаунта');
+        }
+        function confirmDeleteAccount() {
+            if (!confirm('Удалить аккаунт без возможности восстановления? Библиотека и история на сервере будут удалены.')) return;
+            deleteAccountNow();
+        }
+        async function deleteAccountNow() {
+            try {
+                const res = await fetch('/api/account', { method: 'DELETE' });
+                const d = await res.json().catch(() => ({}));
+                if (!res.ok) throw new Error(d.detail || 'Не удалось удалить аккаунт');
+                accountUser = null; accountRevision = 0; stopAccountPolling();
+                libraryState = {}; recentlyViewed = [];
+                localStorage.removeItem('mediaserver_library');
+                localStorage.removeItem('mediaserver_recent');
+                localStorage.removeItem('mediaserver_progress');
+                updateAccountModal();
+                closeAccountModal();
+                refreshVisibleLibrary();
+                toast('Аккаунт удалён');
+            } catch (err) {
+                toast(err.message || 'Ошибка удаления аккаунта', 'error');
+            }
+        }
+        async function initAccount() {
+            try {
+                const res = await fetch('/api/account/me', { cache: 'no-store' });
+                if (!res.ok) return;
+                const d = await res.json();
+                accountUser = d.user;
+                updateAccountModal();
+                const state = await fetch('/api/account/state?since=-1', { cache: 'no-store' });
+                if (state.ok) applyAccountState(await state.json());
+                startAccountPolling();
+            } catch (e) { }
+        }
+
+        /* ============================================================
+           ШЛЮЗ ДОСТУПА ПО КОДАМ
+           ============================================================ */
+        let gateMode = 'register';
+        function setGateMode(m) {
+            gateMode = m;
+            $('#gateTabReg').classList.toggle('btn-primary', m === 'register');
+            $('#gateTabReg').classList.toggle('btn-ghost', m !== 'register');
+            $('#gateTabLog').classList.toggle('btn-primary', m === 'login');
+            $('#gateTabLog').classList.toggle('btn-ghost', m !== 'login');
+            $('#gateSubmit').textContent = m === 'register' ? 'Зарегистрироваться' : 'Войти';
+            $('#gateCode').placeholder = 'Код доступа';
+        }
+        function showGate(mode) {
+            const g = $('#accessGate'); if (!g) return;
+            if (!g.classList.contains('hidden') && g.dataset.mode === mode) return;
+            g.dataset.mode = mode;
+            g.classList.remove('hidden');
+            document.body.style.overflow = 'hidden';
+            const msg = $('#gateMsg');
+            if (mode === 'revoked') {
+                msg.innerHTML = '<b style="color:#fb7185">Код доступа отозван.</b> Аккаунт и история сохранены, но сайт недоступен. Обратитесь к администратору за новым кодом — либо войдите другим аккаунтом.';
+                setGateMode('login');
+            } else {
+                msg.textContent = 'Сайт закрытый. Для доступа нужен личный код администратора.';
+                setGateMode('register');
+            }
+            $('#gateError').classList.add('hidden');
+        }
+        function hideGate() {
+            $('#accessGate')?.classList.add('hidden');
+            document.body.style.overflow = '';
+        }
+        async function accessInit() {
+            try {
+                const res = await fetch('/api/access/status', { cache: 'no-store' });
+                const s = await res.json();
+                if (s.gate === 'auth' || s.gate === 'revoked') showGate(s.gate);
+                else hideGate();
+            } catch (e) {
+                console.warn('[gate] /api/access/status недоступен:', e);
+            }
+        }
+        async function gateSubmit(e) {
+            e.preventDefault();
+            const err = $('#gateError'); err.classList.add('hidden');
+            const btn = $('#gateSubmit'); btn.disabled = true;
+            try {
+                const url = gateMode === 'register' ? '/api/account/register' : '/api/account/login';
+                const res = await fetch(url, {
+                    method: 'POST', headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        username: $('#gateLogin').value.trim(),
+                        password: $('#gatePass').value,
+                        code: $('#gateCode').value.trim(),
+                    })
+                });
+                const d = await res.json().catch(() => ({}));
+                if (!res.ok) throw new Error(d.detail || 'Ошибка');
+                location.reload();
+            } catch (ex) {
+                err.textContent = ex.message; err.classList.remove('hidden');
+            } finally { btn.disabled = false; }
+        }
+        (() => {
+            const origFetch = window.fetch.bind(window);
+            window.fetch = async (...args) => {
+                const res = await origFetch(...args);
+                if (res.status === 401 || res.status === 403) {
+                    try {
+                        const j = await res.clone().json();
+                        if (j && j.gate) showGate(j.gate);
+                    } catch (e) { }
+                }
+                return res;
+            };
+        })();
+
+        /* ============================================================
+           INIT
+           ============================================================ */
+        function bindEvents() {
+            $('#btnDrawer').addEventListener('click', openDrawer);
+            $('#searchInput').addEventListener('input', onSearchInput);
+            $('#searchInput').addEventListener('keydown', (e) => {
+                if (e.key === 'Enter') {
+                    e.preventDefault();
+                    clearTimeout(searchDebounceTimer);
+                    hideSearchDropdown();
+                    const q = e.target.value.trim();
+                    if (q) showAllSearchResults(q);
+                }
+            });
+            $('#searchInput').addEventListener('focus', () => { if (window._lastSearchResults && $('#searchInput').value.trim()) $('#searchDropdown').classList.remove('hidden'); });
+            window.addEventListener('resize', () => { if (window.innerWidth >= 1024) closeDrawer(); });
+
+            // Плашка аккаунта: закрывается ТОЛЬКО если нажатие началось и закончилось мимо панели
+            const modal = document.getElementById('accountModal');
+            let pressInside = false;
+            modal.addEventListener('pointerdown', (e) => {
+                pressInside = !!(e.target instanceof Node && e.target.closest('.modal-panel'));
+            }, true);
+            modal.addEventListener('click', (e) => {
+                if (pressInside) return;
+                if (!(e.target instanceof Node) || !e.target.isConnected) return;
+                if (!e.target.closest('.modal-panel')) closeAccountModal();
+            });
+        }
+
+        (function init() {
+            setAccountMode('login');
+            updateSidebarCounts();
+            bindEvents();
+            $('#gateForm').addEventListener('submit', gateSubmit);
+            accessInit();
+            setInterval(accessInit, 30000);
+            loadHome();
+            initAccount();
+            routeFromLocation();   // прямое открытие /film/123/, /series/456/, /anime/789/, /t/...
+        })();
+    </script>
+</body>
+
+</html>

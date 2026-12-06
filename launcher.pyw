@@ -3,79 +3,98 @@
 #
 # Управляет:
 #   - main.py (FastAPI/MediaServer)
-#   - cloudflared (Quick Tunnel или именованный туннель)
+#   - cloudflared Quick Tunnel
 #   - живыми логами
 #   - системным треем
-#   - автозапуском с Windows
+#   - автозапуском Windows
 #
-# Что умеет эта версия:
-#   - при первом запуске САМ прописывает себя в автозагрузку Windows
-#     (HKCU\Run, права администратора не нужны);
-#   - после перезагрузки стартует скрыто в трей и сам поднимает
-#     сервер и туннель;
-#   - все настройки сохраняются в manager_settings.json рядом со скриптом;
-#   - поддерживает именованный Cloudflare Tunnel — постоянную ссылку;
-#   - защита от двойного запуска;
-#   - иконка в тре меняет цвет в зависимости от состояния;
-#   - окно с прокруткой — ничего не сминается на маленьких экранах.
+# Рекомендуемая структура:
+# MediaServer/
+#   main.py
+#   launcher.pyw
+#   cloudflared.exe        <- можно положить сюда
+#   ...
 #
-# Запуск: двойной клик по launcher.pyw
+# Установка:
+#   pip install -r requirements.txt
+#
+# Запуск:
+#   двойной клик по launcher.pyw
+#
+# ВАЖНО:
+# Quick Tunnel не требует отдельного окна/консоли и обычно не требует запуска
+# от администратора. Если cloudflared уже установлен и находится в PATH,
+# программа найдёт его автоматически. Если нет — положи cloudflared.exe
+# рядом с launcher.pyw.
 
 import os
 import sys
 import re
 import json
+import socket
 import time
+import queue
+import random
 import signal
 import shutil
 import subprocess
 import threading
 import traceback
 import webbrowser
+import winreg
 from collections import deque
 from pathlib import Path
-
-try:
-    import winreg
-except ImportError:
-    winreg = None  # не Windows
 
 from PySide6.QtCore import Qt, QTimer, Signal, QObject
 from PySide6.QtGui import QAction, QIcon, QPixmap, QPainter, QColor, QFont
 from PySide6.QtWidgets import (
     QApplication, QWidget, QMainWindow, QLabel, QPushButton, QLineEdit,
-    QVBoxLayout, QHBoxLayout, QFormLayout, QFrame, QTextEdit, QMessageBox,
-    QSystemTrayIcon, QMenu, QCheckBox, QComboBox, QGroupBox, QScrollArea
+    QVBoxLayout, QHBoxLayout, QGridLayout, QFrame, QTextEdit, QMessageBox,
+    QSystemTrayIcon, QMenu, QCheckBox, QGroupBox, QSizePolicy, QSpacerItem
 )
 
-try:
-    from PySide6.QtNetwork import QLocalServer, QLocalSocket
-    HAVE_QTNETWORK = True
-except ImportError:
-    HAVE_QTNETWORK = False
-
 # ============================================================
-# НАСТРОЙКИ ПО УМОЛЧАНИЮ
+# НАСТРОЙКИ
 # ============================================================
 
 APP_NAME = "MediaServer Manager"
 
 SERVER_SCRIPT = "main.py"
 SERVER_HOST = "127.0.0.1"
-SERVER_PORT = 8000
+# Порт тестовой ветки (E:\anime-site). Оригинал (F:\сайт) живёт на 8000 и
+# запускается собственным launcher.pyw — так обе версии могут работать
+# одновременно и не мешают друг другу.
+SERVER_PORT = int(os.getenv("MS_PORT", "8001"))
 SERVER_URL = f"http://{SERVER_HOST}:{SERVER_PORT}"
 
+# Если cloudflared.exe лежит рядом с launcher.pyw — используется он.
+# Иначе ищется в PATH.
 CLOUDFLARED_LOCAL = "cloudflared.exe"
+
+# Публикация адреса туннеля на сайт GitHub Pages:
+# при получении новой ссылки туннеляlauncher сам обновит api-url.json
+# в репозитории и запушит. Файл фронт читает при загрузке.
+PAGES_REPO_DIR = r"E:\anime-site-pages"
+PAGES_API_FILENAME = "api-url.json"
+SITE_URL = "https://cha3er.github.io"
+
+# Режим туннеля для бэкенда: CORS + кросс-доменные cookie для Pages.
+TUNNEL_ORIGIN = "https://cha3er.github.io"
 
 MAX_LOG_LINES = 3000
 
 AUTOSTART_SERVER = True
 AUTOSTART_CLOUDFLARE = True
+START_MINIMIZED = False
+AUTO_RECOVER = True
 
 RECOVER_DELAY = 5
 
-AUTOSTART_REG_NAME = "MediaServerManager"
-INSTANCE_KEY = "MediaServerManagerSingleInstance"
+# Quick Tunnel иногда не успевает получить адрес у api.trycloudflare.com
+# (context deadline exceeded) — это почти всегда временный сбой сети/провайдера.
+# Перезапускаем туннель с экспоненциально растущей паузой, чтобы не долбить
+# API каждые 5 секунд и не усугублять блокировку.
+CLOUDFLARE_MAX_RECOVER_DELAY = 60
 
 # ============================================================
 # ПУТИ
@@ -92,72 +111,6 @@ SERVER_SCRIPT_PATH = BASE_DIR / SERVER_SCRIPT
 LOCAL_CLOUDFLARED = BASE_DIR / CLOUDFLARED_LOCAL
 ICON_PATH = BASE_DIR / "favicon.ico"
 SVG_ICON_PATH = BASE_DIR / "favicon.svg"
-
-SETTINGS_PATH = BASE_DIR / "manager_settings.json"
-
-# ============================================================
-# СОХРАНЯЕМЫЕ НАСТРОЙКИ (manager_settings.json)
-# ============================================================
-
-DEFAULT_SETTINGS = {
-    # запускать Manager вместе с Windows
-    "autostart_windows": True,
-    # при запуске самой Windows (--autorun) сразу прятаться в трей
-    "start_minimized": True,
-    # автоматически поднимать упавшие процессы
-    "auto_recover": True,
-
-    # "quick" — Quick Tunnel, временная ссылка trycloudflare.com
-    # "named" — именованный туннель, ПОСТОЯННАЯ ссылка (нужен домен на Cloudflare)
-    "tunnel_mode": "quick",
-    # постоянный адрес, например "https://media.ваш-домен.ру"
-    "tunnel_hostname": "",
-    # имя или UUID туннеля (то, что указывал в "cloudflared tunnel create")
-    "tunnel_name": "",
-    # путь к файлу <UUID>.json — необязательно, если он лежит в ~/.cloudflared
-    "tunnel_cred_file": "",
-    # токен туннеля из веб-панели — необязательно (альтернатива имени+cred)
-    "tunnel_token": "",
-}
-
-
-def load_settings() -> dict:
-    try:
-        if SETTINGS_PATH.exists():
-            data = json.loads(SETTINGS_PATH.read_text(encoding="utf-8"))
-            if isinstance(data, dict):
-                merged = dict(DEFAULT_SETTINGS)
-                for key in DEFAULT_SETTINGS:
-                    if key in data:
-                        merged[key] = data[key]
-                for key in ("autostart_windows", "start_minimized", "auto_recover"):
-                    merged[key] = bool(merged[key])
-                for key in ("tunnel_hostname", "tunnel_name",
-                            "tunnel_cred_file", "tunnel_token"):
-                    merged[key] = str(merged[key]).strip()
-                if merged["tunnel_mode"] not in ("quick", "named"):
-                    merged["tunnel_mode"] = "quick"
-                return merged
-    except Exception:
-        pass
-    return dict(DEFAULT_SETTINGS)
-
-
-def save_settings(settings: dict):
-    try:
-        SETTINGS_PATH.write_text(
-            json.dumps(settings, indent=2, ensure_ascii=False),
-            encoding="utf-8",
-        )
-    except Exception:
-        pass
-
-
-SETTINGS = load_settings()
-AUTO_RECOVER = SETTINGS["auto_recover"]
-
-# True, когда Manager запустила сама Windows (в автозагрузке прописан флаг).
-CLI_AUTORUN = "--autorun" in sys.argv
 
 # ============================================================
 # СЛУЖЕБНОЕ
@@ -199,62 +152,10 @@ def hidden_creationflags():
     return 0x08000000 | 0x00000200  # CREATE_NO_WINDOW | CREATE_NEW_PROCESS_GROUP
 
 
-# ============================================================
-# АВТОЗАПУСК WINDOWS
-# ============================================================
-
-# Текст последней ошибки автозапуска (для показа пользователю).
-AUTOSTART_ERROR = ""
-
-
-def build_autostart_command() -> str:
-    """Команда, которую Windows выполнит при входе в систему."""
-    if getattr(sys, "frozen", False):
-        return f'"{sys.executable}" --autorun'
-
-    pythonw = Path(sys.executable)
-
-    # Если запущено через python.exe — берём pythonw.exe,
-    # чтобы после перезагрузки не открывалось чёрное консольное окно.
-    if pythonw.name.lower() == "python.exe":
-        candidate = pythonw.with_name("pythonw.exe")
-        if candidate.exists():
-            pythonw = candidate
-
-    script = Path(__file__).resolve()
-    return f'"{pythonw}" "{script}" --autorun'
-
-
-def get_windows_autostart_command():
-    if winreg is None:
-        return None
-    try:
-        with winreg.OpenKey(
-            winreg.HKEY_CURRENT_USER,
-            r"Software\Microsoft\Windows\CurrentVersion\Run",
-            0,
-            winreg.KEY_READ,
-        ) as key:
-            value, _ = winreg.QueryValueEx(key, AUTOSTART_REG_NAME)
-            return value
-    except Exception:
-        return None
-
-
-def enable_windows_autostart(enabled: bool) -> bool:
-    """Автозапуск без администратора через HKCU\\Run.
-
-    Возвращает True при успехе. При ошибке её текст кладётся
-    в AUTOSTART_ERROR, чтобы показать пользователю настоящую причину.
-    """
-    global AUTOSTART_ERROR
-    AUTOSTART_ERROR = ""
-
-    if winreg is None:
-        AUTOSTART_ERROR = "winreg недоступен (не Windows)"
-        return False
-
+def enable_windows_autostart(enabled: bool):
+    """Автозапуск без администратора через HKCU\\Run."""
     key_path = r"Software\Microsoft\Windows\CurrentVersion\Run"
+    value_name = "MediaServerManager"
 
     try:
         with winreg.OpenKey(
@@ -264,27 +165,37 @@ def enable_windows_autostart(enabled: bool) -> bool:
             winreg.KEY_SET_VALUE,
         ) as key:
             if enabled:
-                # ВАЖНО: первый аргумент — открытый ключ реестра.
-                winreg.SetValueEx(
-                    key,
-                    AUTOSTART_REG_NAME,
-                    0,
-                    winreg.REG_SZ,
-                    build_autostart_command(),
-                )
+                if getattr(sys, "frozen", False):
+                    command = f'"{sys.executable}"'
+                else:
+                    # pythonw.exe + launcher.pyw
+                    pythonw = Path(sys.executable)
+                    if pythonw.name.lower() == "python.exe":
+                        pythonw = pythonw.with_name("pythonw.exe")
+                    command = f'"{pythonw}" "{Path(__file__).resolve()}"'
+                winreg.SetValueEx(value_name, 0, winreg.REG_SZ, command)
             else:
                 try:
-                    winreg.DeleteValue(key, AUTOSTART_REG_NAME)
+                    winreg.DeleteValue(key, value_name)
                 except FileNotFoundError:
                     pass
         return True
-    except Exception as e:
-        AUTOSTART_ERROR = f"{type(e).__name__}: {e}"
+    except Exception:
         return False
 
 
-def is_windows_autostart_enabled() -> bool:
-    return get_windows_autostart_command() is not None
+def is_windows_autostart_enabled():
+    try:
+        with winreg.OpenKey(
+            winreg.HKEY_CURRENT_USER,
+            r"Software\Microsoft\Windows\CurrentVersion\Run",
+            0,
+            winreg.KEY_READ,
+        ) as key:
+            winreg.QueryValueEx(key, "MediaServerManager")
+        return True
+    except Exception:
+        return False
 
 
 # ============================================================
@@ -367,6 +278,7 @@ class LogSignals(QObject):
     line = Signal(str, str)  # source, text
     process_state = Signal(str, bool, int)  # source, running, returncode
     public_url = Signal(str)
+    publish_state = Signal(str, bool)  # текст статуса публикации, успех
     error = Signal(str)
 
 
@@ -385,9 +297,19 @@ class ProcessManager:
         self.cloudflare_manual_stop = False
 
         self.cloudflare_url = ""
+        self.last_published_url = ""
+        # Автопубликация ссылки API (api-url.json) — управляется чекбоксом в UI.
+        self.auto_publish = True
 
         self.log_history = deque(maxlen=MAX_LOG_LINES)
         self.log_lock = threading.Lock()
+
+        self.recovery_server_timer = None
+        self.recovery_cloudflare_timer = None
+
+        # Счётчик неудачных запусков туннеля подряд (для backoff).
+        self.cloudflare_restart_attempts = 0
+        self._quick_tunnel_hint_shown = False
 
     # --------------------------------------------------------
     # ЛОГИ
@@ -412,6 +334,12 @@ class ProcessManager:
             self.server_process is not None
             and self.server_process.poll() is None
         )
+
+    def server_port_busy(self):
+        """Порт занят даже если процесс-сервер запущен вне менеджера."""
+        with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+            s.settimeout(0.5)
+            return s.connect_ex((SERVER_HOST, SERVER_PORT)) == 0
 
     def cloudflare_running(self):
         return (
@@ -444,6 +372,21 @@ class ProcessManager:
                 if source == "CLOUDFLARE":
                     self._detect_cloudflare_url(text)
 
+                    # Отдельная подсказка для самой частой ошибки Quick Tunnel:
+                    # запрос к api.trycloudflare.com не уложился в таймаут.
+                    if (
+                        "failed to request quick Tunnel" in text
+                        and not self._quick_tunnel_hint_shown
+                    ):
+                        self._quick_tunnel_hint_shown = True
+                        self.log(
+                            "LAUNCHER",
+                            "Cloudflare не выдал адрес туннеля (таймаут "
+                            "api.trycloudflare.com). Обычно это временный сбой "
+                            "сети/провайдера, VPN или прокси. Повторю попытку "
+                            "автоматически.",
+                        )
+
         except Exception as e:
             self.log(source, f"Ошибка чтения вывода: {e}")
         finally:
@@ -453,10 +396,14 @@ class ProcessManager:
                 pass
 
     def _detect_cloudflare_url(self, text):
-        # Quick Tunnel обычно печатает:
-        # https://xxxx.trycloudflare.com
+        # Cloudflare печатает ссылку вида:
+        # https://word-word-word-word.trycloudflare.com
+        # ВАЖНО: не матчим api.trycloudflare.com из текста ошибок
+        # ("failed to request quick Tunnel: Post https://api.trycloudflare.com")
+        # — иначе в Pages публикуется мусор. Настоящий адрес туннеля
+        # всегда содержит дефисы в поддомене.
         match = re.search(
-            r"https://[a-zA-Z0-9.-]+\.trycloudflare\.com",
+            r"https://[a-zA-Z0-9]+(?:-[a-zA-Z0-9]+)+\.trycloudflare\.com",
             text,
             re.IGNORECASE,
         )
@@ -468,8 +415,193 @@ class ProcessManager:
 
         if url != self.cloudflare_url:
             self.cloudflare_url = url
+            # Туннель поднялся — сбрасываем backoff автовосстановления.
+            self.cloudflare_restart_attempts = 0
             self.signals.public_url.emit(url)
             self.log("LAUNCHER", f"Публичная ссылка получена: {url}")
+
+            # Автопубликация адреса API на GitHub Pages (в фоне).
+            if self.auto_publish and url != self.last_published_url:
+                threading.Thread(
+                    target=self.publish_url,
+                    args=(url,),
+                    daemon=True,
+                ).start()
+
+    # --------------------------------------------------------
+    # ПУБЛИКАЦИЯ ССЫЛКИ API НА GITHUB PAGES
+    # --------------------------------------------------------
+
+    def publish_url(self, url):
+        """Обновляет api-url.json в репозитории Pages и пушит в GitHub."""
+        repo = Path(PAGES_REPO_DIR)
+        api_file = repo / PAGES_API_FILENAME
+
+        if not repo.exists():
+            self.log(
+                "ERROR",
+                f"Репозиторий Pages не найден: {repo} — ссылка не опубликована."
+            )
+            self.signals.publish_state.emit(
+                "Репозиторий Pages не найден", False
+            )
+            return
+
+        self.signals.publish_state.emit("Публикую адрес API на сайт…", False)
+
+        # git может отсутствовать в PATH (например, после переустановки
+        # Windows или при запуске из-под устаревшей переменной окружения) —
+        # тогда ищем его в стандартной папке установки Git for Windows.
+        git_exe = shutil.which("git") or r"C:\Program Files\Git\cmd\git.exe"
+        if not Path(git_exe).exists():
+            self.log("ERROR", f"git не найден: {git_exe}")
+
+        try:
+            payload = json.dumps(
+                {
+                    "api": url,
+                    "updated": time.strftime("%Y-%m-%d %H:%M:%S"),
+                },
+                ensure_ascii=False,
+                indent=2,
+            )
+            api_file.write_text(payload, encoding="utf-8")
+            self.log("PAGES", f"api-url.json обновлён: {url}")
+
+            def _run_git(*args):
+                result = subprocess.run(
+                    [git_exe, *args],
+                    cwd=str(repo),
+                    capture_output=True,
+                    text=True,
+                    encoding="utf-8",
+                    errors="replace",
+                    creationflags=hidden_creationflags(),
+                    timeout=60,
+                )
+                if result.returncode != 0:
+                    output = ((result.stdout or "") + (result.stderr or "")).strip()
+                    # коммит не нужен, если ничего не изменилось — это норма
+                    if (
+                        "commit" in args
+                        and "nothing to commit" in output.lower()
+                    ):
+                        return True, ""
+                    raise RuntimeError(
+                        f"git {args[0]}: {output[:300]}"
+                    )
+                return True, ""
+
+            _run_git("add", PAGES_API_FILENAME)
+            _run_git(
+                "commit",
+                "-m",
+                f"Update API tunnel URL ({time.strftime('%d.%m %H:%M')})",
+            )
+            _run_git("push", "origin")
+
+            self.last_published_url = url
+            self.log("PAGES", "Адрес опубликован (живёт на Pages ~1 мин).")
+            self.signals.publish_state.emit(
+                "✓ Ссылка опубликована на сайте", True
+            )
+        except Exception as e:
+            self.log("ERROR", f"Публикация не удалась: {e}")
+            self.signals.publish_state.emit(
+                "Публикация не удалась — смотри лог", False
+            )
+
+    # --------------------------------------------------------
+    # ПОЛНАЯ ПУБЛИКАЦИЯ САЙТА (по кнопке в UI)
+    # --------------------------------------------------------
+
+    def redeploy_site(self):
+        """Полная публикация фронтенда: сборка (build.mjs), копирование в
+        репозиторий Pages и git push. Работает в фоновом потоке."""
+
+        def work():
+            try:
+                repo = Path(PAGES_REPO_DIR)
+                if not repo.exists():
+                    raise RuntimeError(f"не найден репозиторий Pages: {repo}")
+
+                self.signals.publish_state.emit("Собираю сайт (build.mjs)…", False)
+                self.log("PAGES", "Полная публикация: запуск сборки…")
+
+                # node может отсутствовать в PATH при запуске из-под
+                # устаревшей переменной окружения — ищем в стандартном месте.
+                node_exe = shutil.which("node") or r"C:\Program Files\nodejs\node.exe"
+                if not Path(node_exe).exists():
+                    raise RuntimeError(f"node не найден: {node_exe}")
+
+                result = subprocess.run(
+                    [node_exe, "build.mjs"],
+                    cwd=str(BASE_DIR),
+                    capture_output=True,
+                    text=True,
+                    encoding="utf-8",
+                    errors="replace",
+                    creationflags=hidden_creationflags(),
+                    timeout=300,
+                )
+                if result.returncode != 0:
+                    raise RuntimeError(
+                        "build.mjs: " + ((result.stdout or "") + (result.stderr or ""))[-300:]
+                    )
+                self.log("PAGES", (result.stdout or "").strip().splitlines()[-1])
+
+                self.signals.publish_state.emit("Копирую файлы на сайт…", False)
+
+                import shutil as _sh
+
+                _sh.copy2(BASE_DIR / "index.html", repo / "index.html")
+                _sh.copy2(BASE_DIR / "index.html", repo / "404.html")
+                for sub in ("css", "js"):
+                    dst = repo / "static" / sub
+                    dst.mkdir(parents=True, exist_ok=True)
+                    for f in (BASE_DIR / "static" / sub).glob("*"):
+                        if f.is_file():
+                            _sh.copy2(f, dst / f.name)
+                src_dst = repo / "src"
+                src_dst.mkdir(parents=True, exist_ok=True)
+                for f in (BASE_DIR / "src").glob("*"):
+                    if f.is_file():
+                        _sh.copy2(f, src_dst / f.name)
+
+                self.signals.publish_state.emit("Отправляю на GitHub…", False)
+
+                def _git(*args):
+                    res = subprocess.run(
+                        [git_exe, *args],
+                        cwd=str(repo),
+                        capture_output=True,
+                        text=True,
+                        encoding="utf-8",
+                        errors="replace",
+                        creationflags=hidden_creationflags(),
+                        timeout=120,
+                    )
+                    if res.returncode != 0:
+                        out = ((res.stdout or "") + (res.stderr or "")).strip()
+                        if "commit" in args and "nothing to commit" in out.lower():
+                            return
+                        raise RuntimeError(f"git {args[0]}: {out[-300:]}")
+
+                _git("add", "-A")
+                _git("commit", "-m", f"Publish site ({time.strftime('%d.%m %H:%M')})")
+                _git("push", "origin")
+
+                self.log("PAGES", "Сайт опубликован целиком (обновится ~1 мин).")
+                self.signals.publish_state.emit(
+                    "✓ Сайт опубликован целиком", True
+                )
+            except Exception as e:
+                self.log("ERROR", f"Полная публикация не удалась: {e}")
+                self.signals.publish_state.emit(
+                    "Публикация сайта не удалась — смотри лог", False
+                )
+
+        threading.Thread(target=work, daemon=True).start()
 
     # --------------------------------------------------------
     # SERVER
@@ -477,11 +609,27 @@ class ProcessManager:
 
     def start_server(self):
         if self.server_running():
-            self.log("LAUNCHER", "Сервер уже запущен.")
+            self.log("LAUNCHER", "MediaServer уже запущен.")
+            return
+
+        if self.server_port_busy():
+            self.log(
+                "WARN",
+                f"Порт {SERVER_PORT} уже занят другим процессом — "
+                "сначала закрой его (вероятно, сервер запущен вручную)."
+            )
+            self.signals.error.emit(
+                f"Порт {SERVER_PORT} уже занят сторонним процессом. "
+                "Закрой старый сервер (окно консоли/диспетчер задач) "
+                "и попробуй снова."
+            )
             return
 
         if not SERVER_SCRIPT_PATH.exists():
-            self.log("ERROR", f"Не найден {SERVER_SCRIPT} в {BASE_DIR}")
+            self.log(
+                "ERROR",
+                f"Не найден {SERVER_SCRIPT} в {BASE_DIR}"
+            )
             self.signals.error.emit(
                 f"Не найден файл {SERVER_SCRIPT}.\n\n"
                 f"Ожидаемый путь:\n{SERVER_SCRIPT_PATH}"
@@ -492,6 +640,11 @@ class ProcessManager:
 
         env = os.environ.copy()
         env["PYTHONUNBUFFERED"] = "1"
+        # Режим туннеля: CORS и SameSite=None для GitHub Pages.
+        env["TUNNEL_ON"] = "1"
+        env["TUNNEL_ORIGIN"] = TUNNEL_ORIGIN
+        # Тестовая ветка слушает собственный порт (по умолчанию 8001).
+        env["PORT"] = str(SERVER_PORT)
 
         kwargs = dict(
             cwd=str(BASE_DIR),
@@ -593,6 +746,13 @@ class ProcessManager:
             self.log("LAUNCHER", "Cloudflare Tunnel уже запущен.")
             return
 
+        # Ручной запуск из GUI (или автозапуск при старте) сбрасывает backoff.
+        # Автоперезапуск идёт из фонового потока и счётчик не трогает.
+        if threading.current_thread() is threading.main_thread():
+            self.cloudflare_restart_attempts = 0
+
+        self._quick_tunnel_hint_shown = False
+
         cloudflared = find_cloudflared()
 
         if not cloudflared:
@@ -603,91 +763,53 @@ class ProcessManager:
                 "или\n"
                 "2. Установи cloudflared в PATH.\n\n"
                 "Официальная страница загрузки:\n"
-                "https://developers.cloudflare.com/cloudflare-one/"
-                "connections/connect-networks/downloads/"
+                "https://developers.cloudflare.com/tunnel/downloads/"
             )
             self.log("ERROR", "cloudflared.exe не найден.")
             self.signals.error.emit(message)
             return
 
-        named_mode = SETTINGS.get("tunnel_mode") == "named"
+        # Если в стандартной папке .cloudflared есть config.yml,
+        # Quick Tunnel может не запуститься.
+        user_profile = Path(os.environ.get("USERPROFILE", str(Path.home())))
+        config = user_profile / ".cloudflared" / "config.yml"
 
-        # ---- сборка команды ---------------------------------------
-        if named_mode:
-            hostname = SETTINGS.get("tunnel_hostname", "")
-            token = SETTINGS.get("tunnel_token", "")
-            name = SETTINGS.get("tunnel_name", "")
-            cred = SETTINGS.get("tunnel_cred_file", "")
-
-            if not hostname:
-                self.log("ERROR", "Не задан постоянный адрес туннеля.")
-                self.signals.error.emit(
-                    "Включён режим именованного туннеля, но не указан "
-                    "постоянный адрес.\n\n"
-                    "Заполни поле «Постоянный адрес» в разделе "
-                    "«Туннель Cloudflare»."
-                )
-                return
-
-            if not token and not name:
-                self.log("ERROR", "Не заданы ни токен, ни имя туннеля.")
-                self.signals.error.emit(
-                    "Включён режим именованного туннеля, но не указаны ни "
-                    "токен, ни имя/UUID туннеля.\n\n"
-                    "Заполни соответствующие поля в разделе "
-                    "«Туннель Cloudflare»."
-                )
-                return
-
-            if token:
-                cmd = [
-                    cloudflared, "tunnel", "--no-autoupdate",
-                    "run", "--token", token,
-                ]
-            else:
-                cmd = [
-                    cloudflared, "tunnel", "--no-autoupdate", "run",
-                    "--url", SERVER_URL,
-                ]
-                if cred:
-                    cmd += ["--cred-file", cred]
-                cmd.append(name)
-        else:
-            cmd = [
-                cloudflared, "tunnel", "--no-autoupdate",
-                "--url", SERVER_URL,
-            ]
-
-            # Если в стандартной папке .cloudflared есть config.yml,
-            # Quick Tunnel может не запуститься.
-            user_profile = Path(
-                os.environ.get("USERPROFILE", str(Path.home()))
-            )
-            config = user_profile / ".cloudflared" / "config.yml"
-            if config.exists():
-                self.log(
-                    "WARNING",
-                    f"Обнаружен {config}. Quick Tunnel может быть "
-                    "несовместим с существующим config.yml.",
-                )
-
-        if not self.server_running():
+        if config.exists():
             self.log(
                 "WARNING",
-                "MediaServer не запущен. Сначала запускаю его."
+                f"Обнаружен {config}. Quick Tunnel может быть несовместим "
+                "с существующим config.yml."
             )
-            self.start_server()
-            time.sleep(1)
+
+        if not self.server_running():
+            if not self.server_port_busy():
+                self.log(
+                    "LAUNCHER",
+                    "MediaServer не запущен. Сначала запускаю его."
+                )
+                self.start_server()
+                # Даём серверу время подняться (до ~30 сек).
+                for _ in range(60):
+                    if self.server_port_busy():
+                        break
+                    time.sleep(0.5)
+            if not self.server_port_busy():
+                message = (
+                    "MediaServer так и не поднялся на порту "
+                    f"{SERVER_PORT} — туннель не запускаю.\n\n"
+                    "Смотри логи сервера в окне «Логи»."
+                )
+                self.log("ERROR", "MediaServer не поднялся.")
+                self.signals.error.emit(message)
+                return
 
         self.cloudflare_manual_stop = False
-        if named_mode:
-            self.cloudflare_url = SETTINGS.get("tunnel_hostname", "")
-        else:
-            self.cloudflare_url = ""
-        self.signals.public_url.emit(self.cloudflare_url)
+        self.cloudflare_url = ""
+        self.signals.public_url.emit("")
 
         env = os.environ.copy()
 
+        # Не используем shell=True и не создаём консоль.
         kwargs = dict(
             cwd=str(BASE_DIR),
             stdout=subprocess.PIPE,
@@ -698,7 +820,22 @@ class ProcessManager:
         )
 
         try:
-            self.cloudflare_process = subprocess.Popen(cmd, **kwargs)
+            self.cloudflare_process = subprocess.Popen(
+                [
+                    cloudflared,
+                    "tunnel",
+                    "--no-autoupdate",
+                    # HTTP/2 over TCP вместо QUIC/UDP — заметно надёжнее,
+                    # когда связь с edge Cloudflare нестабильна.
+                    "--protocol",
+                    "http2",
+                    "--edge-ip-version",
+                    "4",
+                    "--url",
+                    SERVER_URL,
+                ],
+                **kwargs,
+            )
         except Exception as e:
             self.log("ERROR", f"Не удалось запустить Cloudflare: {e}")
             self.signals.error.emit(str(e))
@@ -718,11 +855,10 @@ class ProcessManager:
             daemon=True,
         ).start()
 
-        self.log("LAUNCHER", f"Cloudflare Tunnel запущен. PID={pid}")
-
-        if named_mode:
-            self.log("LAUNCHER", f"Постоянная ссылка: {self.cloudflare_url}")
-
+        self.log(
+            "LAUNCHER",
+            f"Cloudflare Quick Tunnel запущен. PID={pid}"
+        )
         self.signals.process_state.emit("cloudflare", True, 0)
 
     def _watch_cloudflare(self, proc):
@@ -743,27 +879,33 @@ class ProcessManager:
                     "ERROR",
                     f"Cloudflare Tunnel завершился с кодом {code}."
                 )
-                if SETTINGS.get("tunnel_mode") == "named":
-                    self.log(
-                        "LAUNCHER",
-                        "Проверь имя туннеля, cred-файл и то, что туннель "
-                        "создан командой 'cloudflared tunnel create'."
-                    )
 
         self.signals.process_state.emit("cloudflare", False, code)
 
         if AUTO_RECOVER and not self.cloudflare_manual_stop:
+            self.cloudflare_restart_attempts += 1
+
+            # Экспоненциальная пауза с джиттером: 5, 10, 20, 40, 60, 60… сек.
+            base = min(
+                RECOVER_DELAY * (2 ** min(self.cloudflare_restart_attempts - 1, 10)),
+                CLOUDFLARE_MAX_RECOVER_DELAY,
+            )
+            delay = base * random.uniform(0.85, 1.15)
+
             self.log(
                 "LAUNCHER",
-                f"Автовосстановление Cloudflare через {RECOVER_DELAY} сек."
+                "Автовосстановление Cloudflare через "
+                f"{delay:.0f} сек. "
+                f"(попытка {self.cloudflare_restart_attempts})"
             )
             threading.Thread(
                 target=self._delayed_restart_cloudflare,
+                args=(delay,),
                 daemon=True,
             ).start()
 
-    def _delayed_restart_cloudflare(self):
-        time.sleep(RECOVER_DELAY)
+    def _delayed_restart_cloudflare(self, delay=None):
+        time.sleep(RECOVER_DELAY if delay is None else delay)
         if (
             not self.cloudflare_manual_stop
             and not self.cloudflare_running()
@@ -791,13 +933,10 @@ class ProcessManager:
         self.signals.process_state.emit("cloudflare", False, 0)
 
     def restart_cloudflare(self):
-        if SETTINGS.get("tunnel_mode") == "named":
-            self.log("LAUNCHER", "Перезапуск Cloudflare Tunnel...")
-        else:
-            self.log(
-                "LAUNCHER",
-                "Перезапуск Cloudflare. Ссылка будет изменена (Quick Tunnel)."
-            )
+        self.log(
+            "LAUNCHER",
+            "Перезапуск Cloudflare. Ссылка будет изменена Quick Tunnel."
+        )
         self.stop_cloudflare()
         time.sleep(1)
         self.start_cloudflare()
@@ -877,11 +1016,10 @@ class MainWindow(QMainWindow):
         self.manager = manager
         self.tray = tray
         self.allow_real_close = False
-        self.logs_window = None
 
         self.setWindowTitle(APP_NAME)
-        self.setMinimumSize(640, 500)
-        self.resize(900, 760)
+        self.setMinimumSize(850, 650)
+        self.resize(920, 700)
         self.setWindowIcon(load_app_icon())
 
         self.server_running = False
@@ -896,17 +1034,12 @@ class MainWindow(QMainWindow):
     # --------------------------------------------------------
 
     def _build_ui(self):
-        # Всё содержимое — в прокрутку: на маленьких экранах и при
-        # масштабировании Windows ничего не сминается и не срезается.
-        scroll = QScrollArea()
-        scroll.setWidgetResizable(True)
-        scroll.setFrameShape(QFrame.NoFrame)
-
         central = QWidget()
+        self.setCentralWidget(central)
 
         root = QVBoxLayout(central)
         root.setContentsMargins(22, 20, 22, 20)
-        root.setSpacing(12)
+        root.setSpacing(14)
 
         # Header
         header = QHBoxLayout()
@@ -961,6 +1094,35 @@ class MainWindow(QMainWindow):
 
         url_layout.addLayout(url_row)
 
+        publish_row = QHBoxLayout()
+        publish_row.setSpacing(10)
+
+        self.autopublish_checkbox = QCheckBox(
+            "Публиковать ссылку API автоматически (только api-url.json)"
+        )
+        self.autopublish_checkbox.setChecked(True)
+        self.autopublish_checkbox.setToolTip(
+            "При каждом запуске лаунчер сам обновляет файл api-url.json в\n"
+            "репозитории сайта (адрес туннеля меняется). Весь сайт при этом\n"
+            "НЕ переопубликовывается. Сними галку, если хочешь обновлять файл\n"
+            "вручную на странице GitHub."
+        )
+        self.autopublish_checkbox.toggled.connect(
+            lambda on: setattr(self.manager, "auto_publish", bool(on))
+        )
+
+        self.publish_site_button = QPushButton("Опубликовать сайт целиком")
+        self.publish_site_button.setToolTip(
+            "Собрать фронтенд (build.mjs), скопировать в репозиторий Pages\n"
+            "и отправить на GitHub. Нужна только после правок кода сайта."
+        )
+        self.publish_site_button.clicked.connect(self.manager.redeploy_site)
+
+        publish_row.addWidget(self.autopublish_checkbox, 1)
+        publish_row.addWidget(self.publish_site_button)
+
+        url_layout.addLayout(publish_row)
+
         self.url_status = QLabel("Общий доступ не запущен")
         self.url_status.setObjectName("muted")
 
@@ -968,121 +1130,7 @@ class MainWindow(QMainWindow):
 
         root.addWidget(url_group)
 
-        # ------------------------------------------------------------
-        # Tunnel settings
-        # ------------------------------------------------------------
-        tunnel_group = QGroupBox("Туннель Cloudflare")
-        tunnel_layout = QVBoxLayout(tunnel_group)
-        tunnel_layout.setContentsMargins(14, 18, 14, 14)
-        tunnel_layout.setSpacing(10)
-
-        # Режим: подпись + выпадающий список в одну строку.
-        mode_row = QHBoxLayout()
-        mode_label = QLabel("Режим:")
-
-        self.tunnel_mode_combo = QComboBox()
-        self.tunnel_mode_combo.addItem(
-            "Quick Tunnel — временная ссылка", "quick"
-        )
-        self.tunnel_mode_combo.addItem(
-            "Именованный туннель — постоянная ссылка", "named"
-        )
-        # выставляем режим ДО подключения сигнала, чтобы не дёргать обработчик
-        index = 1 if SETTINGS["tunnel_mode"] == "named" else 0
-        self.tunnel_mode_combo.setCurrentIndex(index)
-
-        mode_row.addWidget(mode_label)
-        mode_row.addWidget(self.tunnel_mode_combo, 1)
-        tunnel_layout.addLayout(mode_row)
-
-        # Поля — стандартная форма: подпись справа выровнена, поле
-        # занимает всю оставшуюся ширину. Ничего не разъезжается.
-        form = QFormLayout()
-        form.setContentsMargins(0, 0, 0, 0)
-        form.setHorizontalSpacing(10)
-        form.setVerticalSpacing(8)
-        form.setFieldGrowthPolicy(QFormLayout.AllNonFixedFieldsGrow)
-        form.setLabelAlignment(Qt.AlignRight | Qt.AlignVCenter)
-
-        self.tunnel_hostname_edit = QLineEdit()
-        self.tunnel_hostname_edit.setPlaceholderText(
-            "https://media.ваш-домен.ру"
-        )
-        self.tunnel_hostname_edit.setText(SETTINGS["tunnel_hostname"])
-        self.tunnel_hostname_edit.setToolTip(
-            "Адрес, выданный командой\n"
-            "cloudflared tunnel route dns <имя> media.твой-домен.ру"
-        )
-
-        self.tunnel_name_edit = QLineEdit()
-        self.tunnel_name_edit.setPlaceholderText("например: mediaserver")
-        self.tunnel_name_edit.setText(SETTINGS["tunnel_name"])
-
-        self.tunnel_cred_edit = QLineEdit()
-        self.tunnel_cred_edit.setPlaceholderText("можно оставить пустым")
-        self.tunnel_cred_edit.setText(SETTINGS["tunnel_cred_file"])
-        self.tunnel_cred_edit.setToolTip(
-            "Путь к файлу <UUID>.json из папки .cloudflared.\n"
-            "Если оставить пустым, cloudflared найдёт его сам."
-        )
-
-        self.tunnel_token_edit = QLineEdit()
-        self.tunnel_token_edit.setPlaceholderText("можно оставить пустым")
-        self.tunnel_token_edit.setText(SETTINGS["tunnel_token"])
-        self.tunnel_token_edit.setToolTip(
-            "Токен из веб-панели Cloudflare (Zero Trust).\n"
-            "Альтернатива паре «имя + cred-файл»."
-        )
-
-        for w in (
-            self.tunnel_hostname_edit,
-            self.tunnel_name_edit,
-            self.tunnel_cred_edit,
-            self.tunnel_token_edit,
-        ):
-            w.setMinimumWidth(240)
-
-        self.tunnel_hostname_edit.textEdited.connect(
-            lambda t: self._save_tunnel_setting("tunnel_hostname", t)
-        )
-        self.tunnel_name_edit.textEdited.connect(
-            lambda t: self._save_tunnel_setting("tunnel_name", t)
-        )
-        self.tunnel_cred_edit.textEdited.connect(
-            lambda t: self._save_tunnel_setting("tunnel_cred_file", t)
-        )
-        self.tunnel_token_edit.textEdited.connect(
-            lambda t: self._save_tunnel_setting("tunnel_token", t)
-        )
-
-        form.addRow("Постоянный адрес:", self.tunnel_hostname_edit)
-        form.addRow("Имя / UUID туннеля:", self.tunnel_name_edit)
-        form.addRow("Файл ключей (cred):", self.tunnel_cred_edit)
-        form.addRow("Токен:", self.tunnel_token_edit)
-
-        tunnel_layout.addLayout(form)
-
-        # Подсказка отдельной строкой снизу — с переносом слов,
-        # QVBoxLayout считает высоту таких подписей корректно.
-        tunnel_hint = QLabel(
-            "Постоянная ссылка требует домен, добавленный в Cloudflare "
-            "(бесплатно, карта не нужна), и туннель, созданный один раз "
-            "командами cloudflared: login → create → route dns."
-        )
-        tunnel_hint.setObjectName("muted")
-        tunnel_hint.setWordWrap(True)
-        tunnel_layout.addWidget(tunnel_hint)
-
-        root.addWidget(tunnel_group)
-
-        self._apply_tunnel_mode_state()
-        self.tunnel_mode_combo.currentIndexChanged.connect(
-            self.on_tunnel_mode_changed
-        )
-
-        # ------------------------------------------------------------
         # Buttons
-        # ------------------------------------------------------------
         server_group = QGroupBox("MediaServer")
         server_layout = QHBoxLayout(server_group)
         server_layout.setContentsMargins(14, 18, 14, 14)
@@ -1135,7 +1183,9 @@ class MainWindow(QMainWindow):
         self.open_local_button.clicked.connect(
             lambda: webbrowser.open(SERVER_URL)
         )
-        self.open_public_button.clicked.connect(self.open_public_site)
+        self.open_public_button.clicked.connect(
+            self.open_public_site
+        )
         self.logs_button.clicked.connect(self.open_logs)
 
         bottom.addWidget(self.open_local_button)
@@ -1146,34 +1196,36 @@ class MainWindow(QMainWindow):
         root.addLayout(bottom)
 
         # Settings
-        settings_group = QGroupBox("Запуск")
-        settings_layout = QHBoxLayout(settings_group)
+        settings = QGroupBox("Запуск")
+        settings_layout = QHBoxLayout(settings)
         settings_layout.setContentsMargins(14, 14, 14, 14)
 
-        self.autostart_checkbox = QCheckBox(
-            "Запускать вместе с Windows"
+        self.autostart_checkbox = QCheckBox("Запускать Manager вместе с Windows")
+        self.autostart_checkbox.setChecked(
+            is_windows_autostart_enabled()
         )
-        self.autostart_checkbox.setChecked(SETTINGS["autostart_windows"])
-        self.autostart_checkbox.toggled.connect(self.toggle_autostart)
-        self.autostart_checkbox.setEnabled(is_windows())
+        self.autostart_checkbox.toggled.connect(
+            self.toggle_autostart
+        )
 
         self.minimized_checkbox = QCheckBox(
-            "После запуска Windows — сразу в трей"
+            "После запуска сразу в трей"
         )
-        self.minimized_checkbox.setChecked(SETTINGS["start_minimized"])
-        self.minimized_checkbox.toggled.connect(self.toggle_start_minimized)
+        self.minimized_checkbox.setChecked(START_MINIMIZED)
 
         self.recovery_checkbox = QCheckBox(
-            "Автовосстановление процессов"
+            "Автоматически восстанавливать процессы"
         )
-        self.recovery_checkbox.setChecked(SETTINGS["auto_recover"])
-        self.recovery_checkbox.toggled.connect(self.toggle_recovery)
+        self.recovery_checkbox.setChecked(AUTO_RECOVER)
+        self.recovery_checkbox.toggled.connect(
+            self.toggle_recovery
+        )
 
         settings_layout.addWidget(self.autostart_checkbox)
         settings_layout.addWidget(self.minimized_checkbox)
         settings_layout.addWidget(self.recovery_checkbox)
 
-        root.addWidget(settings_group)
+        root.addWidget(settings)
 
         # Footer
         footer = QHBoxLayout()
@@ -1189,9 +1241,6 @@ class MainWindow(QMainWindow):
 
         root.addLayout(footer)
 
-        scroll.setWidget(central)
-        self.setCentralWidget(scroll)
-
     # --------------------------------------------------------
     # SIGNALS
     # --------------------------------------------------------
@@ -1199,7 +1248,10 @@ class MainWindow(QMainWindow):
     def _connect_signals(self):
         self.manager.signals.line.connect(self.on_log)
         self.manager.signals.public_url.connect(self.on_public_url)
-        self.manager.signals.process_state.connect(self.on_process_state)
+        self.manager.signals.publish_state.connect(self.on_publish_state)
+        self.manager.signals.process_state.connect(
+            self.on_process_state
+        )
         self.manager.signals.error.connect(self.on_error)
 
     def _load_initial_state(self):
@@ -1223,33 +1275,31 @@ class MainWindow(QMainWindow):
 
             if running:
                 self.cloudflare_card.set_status(
-                    "Общий доступ активен", "running"
+                    "Общий доступ активен",
+                    "running",
                 )
             else:
                 self.cloudflare_card.set_status(
-                    "Не запущен", "stopped"
+                    "Не запущен",
+                    "stopped",
                 )
 
         self._update_buttons()
-        self._update_tray_icon()
-
-    def _update_tray_icon(self):
-        if self.server_running and self.cloudflare_running:
-            state = "running"
-        elif self.server_running or self.cloudflare_running:
-            state = "partial"
-        else:
-            state = "stopped"
-        self.tray.setIcon(make_status_icon(state))
 
     def _update_buttons(self):
         self.start_button.setEnabled(not self.server_running)
         self.restart_button.setEnabled(self.server_running)
         self.stop_button.setEnabled(self.server_running)
 
-        self.cloudflare_start_button.setEnabled(not self.cloudflare_running)
-        self.cloudflare_restart_button.setEnabled(self.cloudflare_running)
-        self.cloudflare_stop_button.setEnabled(self.cloudflare_running)
+        self.cloudflare_start_button.setEnabled(
+            not self.cloudflare_running
+        )
+        self.cloudflare_restart_button.setEnabled(
+            self.cloudflare_running
+        )
+        self.cloudflare_stop_button.setEnabled(
+            self.cloudflare_running
+        )
 
         has_url = bool(self.url_edit.text().strip())
         self.copy_button.setEnabled(has_url)
@@ -1268,13 +1318,22 @@ class MainWindow(QMainWindow):
             )
             self.url_status.setProperty("state", "good")
         else:
-            self.url_status.setText("Общий доступ не запущен")
+            self.url_status.setText(
+                "Общий доступ не запущен"
+            )
             self.url_status.setProperty("state", "")
 
         self.url_status.style().unpolish(self.url_status)
         self.url_status.style().polish(self.url_status)
 
         self._update_buttons()
+
+    def on_publish_state(self, text, ok):
+        self.url_status.setText(text)
+        self.url_status.setProperty("state", "good" if ok else "error")
+        self.url_status.style().unpolish(self.url_status)
+        self.url_status.style().polish(self.url_status)
+        self.footer_status.setText(text[:140])
 
     def copy_public_url(self):
         url = self.url_edit.text().strip()
@@ -1303,19 +1362,21 @@ class MainWindow(QMainWindow):
     def on_log(self, source, text):
         self.footer_status.setText(text[:140])
 
-        if self.logs_window:
-            try:
-                self.logs_window.add_line(source, text)
-            except RuntimeError:
-                self.logs_window = None
+        # ВАЖНО: не пересылаем строку в logs_window вручную — окно логов само
+        # подписано на manager.signals.line (см. LogsWindow.__init__). Иначе
+        # каждая строка добавлялась дважды.
 
     def on_error(self, message):
         self.footer_status.setText("Ошибка")
 
-        QMessageBox.critical(self, "MediaServer Manager", message)
+        QMessageBox.critical(
+            self,
+            "MediaServer Manager",
+            message
+        )
 
     def open_logs(self):
-        if self.logs_window:
+        if hasattr(self, "logs_window") and self.logs_window:
             try:
                 if self.logs_window.isVisible():
                     self.logs_window.raise_()
@@ -1338,70 +1399,23 @@ class MainWindow(QMainWindow):
     # --------------------------------------------------------
 
     def toggle_autostart(self, enabled):
-        SETTINGS["autostart_windows"] = enabled
-        save_settings(SETTINGS)
-
         if enable_windows_autostart(enabled):
             self.footer_status.setText(
                 "Автозапуск Windows " +
                 ("включён" if enabled else "выключен")
             )
         else:
-            # Теперь показываем настоящую причину, а не просто «не удалось».
-            reason = AUTOSTART_ERROR or "неизвестная причина"
-            self.footer_status.setText("Не удалось изменить автозапуск")
-            self.manager.log("ERROR", f"Ошибка автозапуска: {reason}")
-
-    def toggle_start_minimized(self, enabled):
-        SETTINGS["start_minimized"] = enabled
-        save_settings(SETTINGS)
-        self.footer_status.setText(
-            "После запуска Windows окно " +
-            ("будет скрыто в трей" if enabled else "будет показано")
-        )
+            self.footer_status.setText(
+                "Не удалось изменить автозапуск"
+            )
 
     def toggle_recovery(self, enabled):
         global AUTO_RECOVER
         AUTO_RECOVER = enabled
-        SETTINGS["auto_recover"] = enabled
-        save_settings(SETTINGS)
         self.footer_status.setText(
             "Автовосстановление " +
             ("включено" if enabled else "выключено")
         )
-
-    # --------------------------------------------------------
-    # TUNNEL SETTINGS
-    # --------------------------------------------------------
-
-    def _apply_tunnel_mode_state(self):
-        named = self.tunnel_mode_combo.currentData() == "named"
-        for w in (
-            self.tunnel_hostname_edit,
-            self.tunnel_name_edit,
-            self.tunnel_cred_edit,
-            self.tunnel_token_edit,
-        ):
-            w.setEnabled(named)
-
-    def on_tunnel_mode_changed(self, index):
-        mode = self.tunnel_mode_combo.currentData()
-        SETTINGS["tunnel_mode"] = mode
-        save_settings(SETTINGS)
-        self._apply_tunnel_mode_state()
-
-        if mode == "named":
-            self.footer_status.setText(
-                "Режим: именованный туннель (постоянная ссылка)"
-            )
-        else:
-            self.footer_status.setText(
-                "Режим: Quick Tunnel (временная ссылка)"
-            )
-
-    def _save_tunnel_setting(self, key, value):
-        SETTINGS[key] = value.strip()
-        save_settings(SETTINGS)
 
     # --------------------------------------------------------
     # CLOSE -> TRAY
@@ -1443,13 +1457,21 @@ class LogsWindow(QWidget):
 
         toolbar = QHBoxLayout()
 
-        self.copy_selected_button = QPushButton("Копировать выделенное")
+        self.copy_selected_button = QPushButton(
+            "Копировать выделенное"
+        )
         self.copy_all_button = QPushButton("Копировать всё")
         self.clear_button = QPushButton("Очистить")
 
-        self.copy_selected_button.clicked.connect(self.copy_selected)
-        self.copy_all_button.clicked.connect(self.copy_all)
-        self.clear_button.clicked.connect(lambda: self.text.clear())
+        self.copy_selected_button.clicked.connect(
+            self.copy_selected
+        )
+        self.copy_all_button.clicked.connect(
+            self.copy_all
+        )
+        self.clear_button.clicked.connect(
+            lambda: self.text.clear()
+        )
 
         toolbar.addWidget(self.copy_selected_button)
         toolbar.addWidget(self.copy_all_button)
@@ -1474,6 +1496,8 @@ class LogsWindow(QWidget):
         self.text.append(line)
 
     def add_line(self, source, text):
+        # Если окно уже уничтожено Qt, сигнал сюда не попадёт в нормальной
+        # ситуации, но проверка оставлена для надёжности.
         self.text.append(f"[{source}] {text}")
 
         scrollbar = self.text.verticalScrollBar()
@@ -1507,13 +1531,8 @@ class MediaServerApp:
         self.qt_app.setQuitOnLastWindowClosed(False)
         self.qt_app.setWindowIcon(load_app_icon())
 
-        self._ensure_single_instance()
-
         self.signals = LogSignals()
         self.manager = ProcessManager(self.signals)
-
-        # Включаем автозапуск с Windows (при первом запуске — автоматически).
-        self._ensure_autostart()
 
         self.app_icon = load_app_icon()
 
@@ -1531,76 +1550,6 @@ class MediaServerApp:
             self.tray.show()
         else:
             crash_log("Windows сообщает, что системный трей недоступен.")
-
-    # --------------------------------------------------------
-    # ОДИН ЭКЗЕМПЛЯР
-    # --------------------------------------------------------
-
-    def _ensure_single_instance(self):
-        """Не даём запустить второй экземпляр Manager."""
-        if not HAVE_QTNETWORK:
-            return
-
-        sock = QLocalSocket()
-        sock.connectToServer(INSTANCE_KEY)
-        if sock.waitForConnected(300):
-            sock.disconnectFromServer()
-            if CLI_AUTORUN:
-                # Windows уже запустила копию (пользователь опередил
-                # автозагрузку) — тихо выходим.
-                sys.exit(0)
-            QMessageBox.information(
-                None,
-                APP_NAME,
-                "MediaServer Manager уже запущен.\n\n"
-                "Посмотри в системный трей (возможно, стрелка рядом "
-                "с часами).",
-            )
-            sys.exit(0)
-
-        QLocalServer.removeServer(INSTANCE_KEY)
-        self.instance_server = QLocalServer()
-        self.instance_server.listen(INSTANCE_KEY)
-
-    # --------------------------------------------------------
-    # АВТОЗАПУСК
-    # --------------------------------------------------------
-
-    def _ensure_autostart(self):
-        """
-        При первом запуске включает автозапуск автоматически.
-        Дальше следит, чтобы ключ в реестре не потерялся (антивирус,
-        перенос папки, ручное удаление) и восстанавливает его.
-        """
-        if not is_windows():
-            return
-
-        first_run = not SETTINGS_PATH.exists()
-        if first_run:
-            SETTINGS["autostart_windows"] = True
-
-        if SETTINGS["autostart_windows"]:
-            if get_windows_autostart_command() != build_autostart_command():
-                if enable_windows_autostart(True):
-                    self.manager.log(
-                        "LAUNCHER",
-                        "Автозапуск с Windows включён (HKCU\\Run).",
-                    )
-                else:
-                    reason = AUTOSTART_ERROR or "неизвестная причина"
-                    self.manager.log(
-                        "ERROR",
-                        f"Не удалось включить автозапуск: {reason}",
-                    )
-        elif is_windows_autostart_enabled():
-            enable_windows_autostart(False)
-
-        if first_run:
-            save_settings(SETTINGS)
-
-    # --------------------------------------------------------
-    # TRAY
-    # --------------------------------------------------------
 
     def _build_tray_menu(self):
         menu = QMenu()
@@ -1626,39 +1575,55 @@ class MediaServerApp:
         menu.addSeparator()
 
         cloud_start = QAction("Запустить общий доступ", menu)
-        cloud_start.triggered.connect(self.manager.start_cloudflare)
+        cloud_start.triggered.connect(
+            self.manager.start_cloudflare
+        )
         menu.addAction(cloud_start)
 
         cloud_restart = QAction("Перезапустить общий доступ", menu)
-        cloud_restart.triggered.connect(self.manager.restart_cloudflare)
+        cloud_restart.triggered.connect(
+            self.manager.restart_cloudflare
+        )
         menu.addAction(cloud_restart)
 
         cloud_stop = QAction("Остановить общий доступ", menu)
-        cloud_stop.triggered.connect(self.manager.stop_cloudflare)
+        cloud_stop.triggered.connect(
+            self.manager.stop_cloudflare
+        )
         menu.addAction(cloud_stop)
 
         menu.addSeparator()
 
         local = QAction("Открыть локальный сайт", menu)
-        local.triggered.connect(lambda: webbrowser.open(SERVER_URL))
+        local.triggered.connect(
+            lambda: webbrowser.open(SERVER_URL)
+        )
         menu.addAction(local)
 
         public = QAction("Открыть общий сайт", menu)
-        public.triggered.connect(self.window.open_public_site)
+        public.triggered.connect(
+            self.window.open_public_site
+        )
         menu.addAction(public)
 
         copy = QAction("Копировать общую ссылку", menu)
-        copy.triggered.connect(self.window.copy_public_url)
+        copy.triggered.connect(
+            self.window.copy_public_url
+        )
         menu.addAction(copy)
 
         logs = QAction("Открыть логи", menu)
-        logs.triggered.connect(self.window.open_logs)
+        logs.triggered.connect(
+            self.window.open_logs
+        )
         menu.addAction(logs)
 
         menu.addSeparator()
 
         exit_action = QAction("Полностью выйти", menu)
-        exit_action.triggered.connect(self.window.real_close)
+        exit_action.triggered.connect(
+            self.window.real_close
+        )
         menu.addAction(exit_action)
 
         self.tray.setContextMenu(menu)
@@ -1673,14 +1638,12 @@ class MediaServerApp:
         self.window.raise_()
         self.window.activateWindow()
 
-    # --------------------------------------------------------
-    # START
-    # --------------------------------------------------------
-
     def start(self):
+        # Убеждаемся, что значок трея действительно показан.
         if not self.tray.isVisible():
             self.tray.show()
 
+    # Автозапуск сервера и Cloudflare.
         if AUTOSTART_SERVER:
             self.manager.start_server()
 
@@ -1688,20 +1651,11 @@ class MediaServerApp:
             if AUTOSTART_CLOUDFLARE:
                 self.manager.start_cloudflare()
 
-        # Дать FastAPI время на bind порта.
+        # Дать FastAPI небольшое время на bind порта.
         QTimer.singleShot(1200, start_cloud)
 
-        # Windows запустила Manager сама (--autorun) и включён старт
-        # в трей — окно не показываем.
-        if CLI_AUTORUN and SETTINGS["start_minimized"]:
-            self.window.hide()
-            self.tray.showMessage(
-                APP_NAME,
-                "MediaServer запущен в фоне. Сервер и туннель "
-                "поднимаются автоматически.",
-                QSystemTrayIcon.Information,
-                2500,
-            )
+        if START_MINIMIZED:
+            QTimer.singleShot(1500, self.window.hide)
         else:
             self.show_window()
 
@@ -1722,65 +1676,6 @@ QWidget {
 
 QMainWindow {
     background: #181a1f;
-}
-
-QScrollArea {
-    border: none;
-    background: #181a1f;
-}
-
-QScrollBar:vertical {
-    background: #14161a;
-    width: 12px;
-    margin: 0;
-}
-
-QScrollBar::handle:vertical {
-    background: #343941;
-    border-radius: 6px;
-    min-height: 30px;
-}
-
-QScrollBar::handle:vertical:hover {
-    background: #3d434d;
-}
-
-QScrollBar::add-line:vertical,
-QScrollBar::sub-line:vertical {
-    height: 0;
-    width: 0;
-}
-
-QScrollBar::add-page:vertical,
-QScrollBar::sub-page:vertical {
-    background: none;
-}
-
-QScrollBar:horizontal {
-    background: #14161a;
-    height: 12px;
-    margin: 0;
-}
-
-QScrollBar::handle:horizontal {
-    background: #343941;
-    border-radius: 6px;
-    min-width: 30px;
-}
-
-QScrollBar::handle:horizontal:hover {
-    background: #3d434d;
-}
-
-QScrollBar::add-line:horizontal,
-QScrollBar::sub-line:horizontal {
-    height: 0;
-    width: 0;
-}
-
-QScrollBar::add-page:horizontal,
-QScrollBar::sub-page:horizontal {
-    background: none;
 }
 
 QLabel#mainTitle {
@@ -1859,34 +1754,6 @@ QLineEdit {
 
 QLineEdit:focus {
     border: 1px solid #4d5968;
-}
-
-QLineEdit:disabled {
-    color: #5d6570;
-}
-
-QComboBox {
-    background: #111317;
-    border: 1px solid #30353d;
-    border-radius: 7px;
-    padding: 8px 11px;
-    color: #e8eaed;
-}
-
-QComboBox:hover {
-    border: 1px solid #4d5968;
-}
-
-QComboBox::drop-down {
-    border: none;
-    width: 22px;
-}
-
-QComboBox QAbstractItemView {
-    background: #202329;
-    border: 1px solid #343941;
-    selection-background-color: #30363f;
-    color: #e7e9ec;
 }
 
 QPushButton {
